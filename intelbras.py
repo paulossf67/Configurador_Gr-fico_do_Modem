@@ -14,7 +14,7 @@ import urllib.request
 
 import intelbras_auth as auth
 from drivers.base import RouterDriver
-from modem import ModemError
+from modem import AuthError, LockedError, ModemError, NetworkError, SessionExpired
 
 logger = logging.getLogger(__name__)
 
@@ -95,7 +95,7 @@ class IntelbrasModem(RouterDriver):
                 self._ssl_context = None
                 logger.info("Intelbras %s sem https; tentando http.", self.host)
                 return self._call(path, method, data)
-            raise ModemError(f"Não foi possível falar com o modem: {getattr(e, 'reason', e)}") from e
+            raise NetworkError(f"Não foi possível falar com o modem: {getattr(e, 'reason', e)}") from e
 
     # ---- sessão ----
     def login(self, user, password):
@@ -106,17 +106,21 @@ class IntelbrasModem(RouterDriver):
             return True
         if not isinstance(body, dict):
             logger.warning("Login Intelbras: resposta inesperada (status %s, corpo não é dict).", st)
-            raise ModemError("Usuário ou senha inválidos.")
+            raise AuthError("Usuário ou senha inválidos.")
         code = body.get("code")
         msg = body.get("message")
         if code == "max_attempts":
             logger.warning("Login Intelbras recusado: muitas tentativas.")
-            raise ModemError(f"Muitas tentativas. Aguarde {msg} segundos.")
+            try:
+                wait = int(str(msg).strip())
+            except ValueError:
+                wait = 0
+            raise LockedError(f"Muitas tentativas. Aguarde {msg} segundos.", wait)
         if code == "attempts_left":
             logger.warning("Login Intelbras recusado: tentativas restantes: %s.", msg)
-            raise ModemError(f"Usuário ou senha inválidos. Tentativas restantes: {msg}.")
+            raise AuthError(f"Usuário ou senha inválidos. Tentativas restantes: {msg}.")
         logger.warning("Login Intelbras recusado (status %s, código %s).", st, code)
-        raise ModemError("Usuário ou senha inválidos.")
+        raise AuthError("Usuário ou senha inválidos.")
 
     def logout(self):
         if self.token:
@@ -129,7 +133,7 @@ class IntelbrasModem(RouterDriver):
     def _get(self, resource):
         st, body = self._call(resource)
         if st == 401:
-            raise ModemError("Sessão expirada. Conecte-se novamente.")
+            raise SessionExpired()
         if st != 200:
             raise ModemError(f"O modem respondeu com erro {st}.")
         return body

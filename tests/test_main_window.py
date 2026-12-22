@@ -20,7 +20,7 @@ from fake_modem import FakeModem  # noqa: E402
 from tests_helpers import make_fake_modem  # noqa: E402
 
 
-class MainWindowTest(unittest.TestCase):
+class _Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -70,6 +70,9 @@ class MainWindowTest(unittest.TestCase):
         self.app.pwd.set(pwd)
         self.app.connect()
 
+
+
+class MainWindowTest(_Base):
     # ---------- conectar / desconectar ----------
     def test_conectar_habilita_botoes_limpa_senha_e_lista_paginas(self):
         self.connect("segredo")
@@ -171,3 +174,29 @@ class FabricantesVelhosTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SessaoExpiradaTest(_Base):
+
+    def test_sessao_expirada_pede_a_senha_uma_so_vez_e_reconecta(self):
+        self.connect("segredo")
+        self.assertTrue(self.pump(lambda: self.app.modem is not None))
+        self.assertTrue(self.pump(lambda: bool(self.app.forms)))
+        self.fake.logged = False                 # o modem derruba a sessão
+        asked = []
+        with mock.patch.object(appmod.simpledialog, "askstring",
+                               side_effect=lambda *a, **k: asked.append(a) or "segredo"):
+            for _ in range(3):                   # vários erros seguidos (como no log real)
+                self.app.run(lambda: (_ for _ in ()).throw(M.SessionExpired()), lambda r, e: None)
+            self.assertTrue(self.pump(lambda: self.fake.logged))   # o login foi refeito
+        self.assertEqual(len(asked), 1)
+        self.assertTrue(self.fake.logged)
+        self.assertIsNotNone(self.app.modem)
+
+    def test_sessao_expirada_sem_senha_desconecta(self):
+        self.connect("segredo")
+        self.assertTrue(self.pump(lambda: self.app.modem is not None))
+        with mock.patch.object(appmod.simpledialog, "askstring", return_value=""):
+            self.app.run(lambda: (_ for _ in ()).throw(M.SessionExpired()), lambda r, e: None)
+            self.assertTrue(self.pump(lambda: self.app.modem is None))
+        self.assertEqual(self.app.status.get(), "Desconectado.")

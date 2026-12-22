@@ -192,6 +192,13 @@ class AuthError(ModemError):
     """Usuário ou senha recusados pelo modem."""
 
 
+class SessionExpired(AuthError):
+    """A sessão com o modem expirou (o modem pede login de novo)."""
+
+    def __init__(self, message="Sessão expirada. Conecte-se novamente."):
+        super().__init__(message)
+
+
 class LockedError(AuthError):
     """O modem bloqueou o login por excesso de tentativas (seconds = espera)."""
 
@@ -349,7 +356,9 @@ class Modem:
                 self.base = f"http://{self.host}/"
                 logger.info("Modem %s sem https; tentando http.", self.host)
                 return self._open_locked(url.replace("https://", "http://", 1), data)
-            logger.warning("Falha de rede com o modem %s: %s", self.host, e)
+            # DEBUG: a busca automática ("Procurar modem") tenta vários IPs que não
+            # existem; quem conecta de verdade já recebe o erro na tela e no log.
+            logger.debug("Falha de rede com o modem %s: %s", self.host, e)
             raise NetworkError(f"Não foi possível falar com o modem: {getattr(e, 'reason', e)}") from e
 
     def get(self, page):

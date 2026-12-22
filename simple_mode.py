@@ -27,7 +27,7 @@ from tkinter import messagebox, ttk
 import profiles
 import ui_style
 from history_log import log_event
-from modem import ModemError, parse_forms
+from modem import SessionExpired, parse_forms
 from profiles import app_dir
 from wifiqr import WifiQrWindow
 
@@ -146,7 +146,7 @@ def read_wifi_generic(modem):
     if form is None:
         # Página de login = a sessão expirou (o modem pede login de novo).
         if any(f.kind == "password" for fm in forms for f in fm.fields):
-            raise ModemError("Sessão expirada. Conecte-se novamente.")
+            raise SessionExpired()
         raise WifiNotFound(NOT_FOUND_MSG)
     return {"kind": "generic", "ssid": ssid_f.value,
             "password": pwd_f.value if pwd_f is not None else "",
@@ -350,7 +350,7 @@ class SimpleWindow(tk.Toplevel):
             if isinstance(err, WifiNotFound):
                 self.info.config(text=str(err))
                 return  # janela fica aberta, com os botões desligados
-            if "Sessão expirada" in str(err):
+            if isinstance(err, SessionExpired) or "Sessão expirada" in str(err):
                 messagebox.showwarning("Sessão expirada", "Conecte-se novamente.")
             else:
                 messagebox.showerror("Erro", str(err))

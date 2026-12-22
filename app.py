@@ -25,8 +25,8 @@ from wifiqr import WifiQrWindow
 import intelbras_ui
 from find_modem import FindModemWindow
 from history_log import HistoryWindow, load_events, log_event
-from modem import (AuthError, LockedError, NetworkError, html_to_text, make_modem,
-                   parse_forms)
+from modem import (AuthError, LockedError, NetworkError, SessionExpired, html_to_text,
+                   make_modem, parse_forms)
 from schedule import ScheduleWindow, Scheduler, scheduler_state_path
 from simple_mode import SimpleWindow
 from profiles import app_dir, backups_dir, label, load_profiles
@@ -438,6 +438,8 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
                 done(res, err)
             except Exception:  # noqa: BLE001
                 logger.exception("Erro ao concluir tarefa em segundo plano")
+            if isinstance(err, SessionExpired):
+                self.after_idle(self._offer_reauth)   # uma só vez, mesmo com vários erros seguidos
         self.after(100, self._poll_jobs)
 
     def run(self, work, done):
@@ -974,6 +976,32 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
             self.menu.selection_set(0)
             self.load_selected()
         self.run(lambda: m.login(user, pwd), done)
+
+    def _offer_reauth(self):
+        """Sessão expirou no meio do uso: pede a senha de novo e reconecta sem perder o lugar."""
+        if getattr(self, "_reauth_open", False) or not self.modem:
+            return
+        self._reauth_open = True
+        modem, user = self.modem, self.user.get()
+        pwd = simpledialog.askstring(
+            "Sessão expirada", f"A sessão com o modem expirou.\nDigite a senha de '{user}' para continuar:",
+            show="*", parent=self)
+        if not pwd:
+            self._reauth_open = False
+            self.disconnect()
+            return
+        self.status.set("Reconectando...")
+
+        def done(_r, err):
+            self._reauth_open = False
+            if err:
+                self.disconnect()
+                self._login_failed(err)
+                return
+            self.status.set("Reconectado.")
+            self.set_connected(True)
+            self.load_selected()
+        self.run(lambda: modem.login(user, pwd), done)
 
     def _start_lock_countdown(self):
         """Mostra a contagem regressiva do bloqueio e segura o botão Conectar."""
