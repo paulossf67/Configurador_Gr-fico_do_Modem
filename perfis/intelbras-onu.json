@@ -1,0 +1,11 @@
+{
+  "id": "intelbras-onu",
+  "name": "Intelbras - ONU/modem de fibra (110Gb, WiFiber) [não testado]",
+  "operator": "Intelbras",
+  "model": "ONU GPON",
+  "host": "192.168.1.1",
+  "user": "admin",
+  "hint": "Veja a etiqueta embaixo do aparelho. Em fibra, a operadora às vezes troca a senha de fábrica.",
+  "login_kind": "auto",
+  "signature": ""
+}

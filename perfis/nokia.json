@@ -1,0 +1,11 @@
+{
+  "id": "nokia",
+  "name": "Nokia / Alcatel-Lucent - ONT (G-140W, G-1425G...) [não testado]",
+  "operator": "Nokia",
+  "model": "G-xxxx",
+  "host": "192.168.1.1",
+  "user": "admin",
+  "hint": "Veja a etiqueta. Em fibra, o usuário/senha do painel costuma ser definido pela operadora.",
+  "login_kind": "auto",
+  "signature": "nokia"
+}

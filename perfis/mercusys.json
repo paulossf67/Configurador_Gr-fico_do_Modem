@@ -1,0 +1,11 @@
+{
+  "id": "mercusys",
+  "name": "Mercusys - Roteador [não testado]",
+  "operator": "Mercusys",
+  "model": "MR / AC",
+  "host": "192.168.1.1",
+  "user": "admin",
+  "hint": "Você cria a senha no primeiro acesso. Endereço alternativo: mwlogin.net.",
+  "login_kind": "auto",
+  "signature": "mercusys"
+}

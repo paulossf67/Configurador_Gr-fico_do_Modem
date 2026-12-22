@@ -1,0 +1,11 @@
+{
+  "id": "tplink-antigo",
+  "name": "TP-Link - modelos com login simples (TL-WR, TL-MR etc.) [não testado]",
+  "operator": "TP-Link",
+  "model": "TL-WR / TL-MR",
+  "host": "192.168.0.1",
+  "user": "admin",
+  "hint": "Usuário e senha padrão costumam estar na etiqueta embaixo do aparelho (muitas vezes admin/admin). Também tente o endereço 192.168.1.1 ou tplinkwifi.net.",
+  "login_kind": "basic",
+  "signature": "TP-LINK"
+}

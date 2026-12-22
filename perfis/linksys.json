@@ -1,0 +1,11 @@
+{
+  "id": "linksys",
+  "name": "Linksys - Roteador [não testado]",
+  "operator": "Linksys",
+  "model": "EA / WRT",
+  "host": "192.168.1.1",
+  "user": "admin",
+  "hint": "Em modelos antigos: usuário em branco e senha admin. Nos novos, você cria a senha.",
+  "login_kind": "auto",
+  "signature": "linksys"
+}

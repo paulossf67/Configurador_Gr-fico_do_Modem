@@ -1,0 +1,11 @@
+{
+  "id": "netgear",
+  "name": "Netgear - Roteador [não testado]",
+  "operator": "Netgear",
+  "model": "R / Nighthawk",
+  "host": "192.168.1.1",
+  "user": "admin",
+  "hint": "Padrão antigo: admin/password. Endereço alternativo: routerlogin.net.",
+  "login_kind": "auto",
+  "signature": "netgear"
+}

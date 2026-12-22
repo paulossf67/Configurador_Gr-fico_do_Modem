@@ -1,0 +1,16 @@
+# Dependências do Configurador Gráfico do Modem 1.10.0
+# Só qrcode e tplinkrouterc6u são externas; o resto é biblioteca padrão
+# do Python (tkinter, urllib, etc.). Versão fixada para o comportamento
+# não mudar numa atualização futura.
+# tplinkrouterc6u é OPCIONAL: só faz falta no Archer NOVO (login
+# criptografado). Sem ela, o resto do programa funciona normal, e o
+# driver do Archer novo explica como instalar. Ela traz requests,
+# pycryptodome e macaddress.
+qrcode==7.4.2
+tplinkrouterc6u==5.12.2
+# keyring guarda a senha no Gerenciador de Credenciais do Windows
+# ("Lembrar senha" nas conexões salvas). Sem ele, o programa funciona
+# normal, só não oferece lembrar a senha.
+# No Windows o backend do keyring precisa de pywin32:
+#   pip install pywin32
+keyring>=25

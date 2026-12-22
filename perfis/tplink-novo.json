@@ -1,0 +1,12 @@
+{
+  "id": "tplink-novo",
+  "name": "TP-Link - Archer / Deco (tela de login própria) [não testado]",
+  "operator": "TP-Link",
+  "model": "Archer / Archer AX",
+  "host": "192.168.0.1",
+  "user": "admin",
+  "hint": "Nesses modelos você define a senha no primeiro acesso (não há senha de fábrica). Endereço: 192.168.0.1 ou tplinkwifi.net. Se esqueceu, só o reset de fábrica resolve.",
+  "login_kind": "auto",
+  "signature": "tp-link",
+  "driver": "tplink-new"
+}

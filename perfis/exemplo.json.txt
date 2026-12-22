@@ -1,0 +1,80 @@
+Exemplo de perfil de modem (copie para um arquivo .json na pasta "perfis")
+================================================================================
+Para adicionar um modem, copie este arquivo para "perfis/meu-modem.json"
+( tire o ".txt" do nome ) e ajuste os campos. Campos desconhecidos são
+ignorados; arquivo inválido é ignorado e aparece no log do programa.
+
+Campos:
+  id            : identificador único, sem espaços (obrigatório)
+  name          : nome exibido no programa (obrigatório)
+  operator      : operadora (opcional)
+  model         : modelo do aparelho (opcional)
+  host          : IP do modem (padrão: 192.168.0.1)
+  user          : usuário de acesso (padrão: admin)
+  hint          : onde achar a senha; aparece no botão "Não sei a senha"
+  login_kind    : "auto" | "form" | "basic" | "intelbras"
+  driver        : nome do driver em drivers/ ("generic", "intelbras",
+                  "tplink", "dlink", "technicolor", "huawei", "zte",
+                  "nokia"). Vazio = decidir pelo login_kind. Um driver
+                  novo se registra com register("nome", Classe) e um
+                  perfil JSON com esse nome passa a usá-lo.
+  scheme        : "http" (padrão), "https" ou "auto" (tenta https e cai
+                  para http). Para https o programa aceita o certificado
+                  autoassinado do modem, que só vale na rede local.
+                  auto      = descobre o formulário de login da página inicial
+                  form      = login por POST com os campos abaixo
+                  basic     = login HTTP Basic (usuário/senha do navegador)
+                  intelbras = roteadores Intelbras com API /api/v1 (ex.: GF1200)
+  start_page    : página inicial ("" = raiz)
+  login_url     : só para login_kind="form": endereço do POST de login
+  user_field    : só para "form": nome do campo do usuário
+  pass_field    : só para "form": nome do campo da senha
+  login_extra   : só para "form": outros campos fixos do POST (objeto JSON)
+  xor           : só para "form": se diferente de 0, usuário/senha são
+                  embaralhados com XOR por esse valor (ex.: 31 para o Askey)
+  logout_url    : endereço de logout (opcional)
+  logged_out_marker : texto que só existe na tela de login (opcional)
+  signature     : texto da página inicial que identifica este modem (opcional)
+  pages         : dicionário {"Nome no menu": "pagina"}; vazio = descobrir
+                  os links da página inicial automaticamente
+  verified      : true = já testado num modem real;
+                  false = experimental (o programa avisa e faz backup antes)
+
+Exemplo — login por formulário (troque os valores pelos do seu modem):
+{
+  "id": "meu-modem-exemplo",
+  "name": "Meu modem (exemplo)",
+  "operator": "Minha operadora",
+  "model": "Modelo XYZ",
+  "host": "192.168.1.1",
+  "user": "admin",
+  "hint": "A senha está na etiqueta embaixo do aparelho.",
+  "login_kind": "form",
+  "start_page": "index.asp",
+  "login_url": "login.cgi",
+  "user_field": "username",
+  "pass_field": "password",
+  "login_extra": {},
+  "xor": 0,
+  "logout_url": "logout.cgi",
+  "logged_out_marker": "",
+  "signature": "Modelo XYZ",
+  "pages": {
+    "Status": "status.asp",
+    "Rede Wi-Fi": "wireless.asp"
+  },
+  "verified": false
+}
+
+Exemplo — Intelbras com API (o GF1200 já vem embutido no programa;
+só use este arquivo se o seu modelo precisar de outro IP ou nome):
+{
+  "id": "intelbras-gf1200",
+  "name": "Intelbras GF1200 (e similares)",
+  "host": "192.168.0.1",
+  "user": "admin",
+  "hint": "A senha de acesso está na etiqueta do aparelho.",
+  "login_kind": "intelbras",
+  "signature": "intelbras",
+  "verified": false
+}

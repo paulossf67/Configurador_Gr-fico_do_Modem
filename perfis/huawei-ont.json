@@ -1,0 +1,11 @@
+{
+  "id": "huawei-ont",
+  "name": "Huawei - ONT de fibra (HG8245, HG8145...) [não testado]",
+  "operator": "Huawei",
+  "model": "HG8xxx",
+  "host": "192.168.100.1",
+  "user": "root",
+  "hint": "A senha costuma ser definida pela operadora (a etiqueta pode trazer usuário e senha). Peça à operadora se não souber.",
+  "login_kind": "auto",
+  "signature": "huawei"
+}

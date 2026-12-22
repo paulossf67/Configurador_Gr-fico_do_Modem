@@ -1,0 +1,11 @@
+{
+  "id": "tenda",
+  "name": "Tenda - Roteador [não testado]",
+  "operator": "Tenda",
+  "model": "AC / N",
+  "host": "192.168.0.1",
+  "user": "admin",
+  "hint": "Muitos modelos não têm usuário, só senha criada por você (ou sem senha). Endereço alternativo: tendawifi.com.",
+  "login_kind": "auto",
+  "signature": "tenda"
+}

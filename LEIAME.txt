@@ -1,0 +1,153 @@
+CONFIGURADOR GRÁFICO DO MODEM 1.10.0
+===================================
+Como instalar (recomendado)
+ 1. Para gerar o instalador no Windows, dê dois cliques em gerar_instalador.bat.
+    Ele gera o .exe e depois o instalador em
+    dist\Instalador\ConfiguradorModem-1.10.0-Setup.exe.
+    (Precisa de Python 3.10 ou mais novo, do PyInstaller — o .bat instala —
+    e do Inno Setup 6, em https://jrsoftware.org/isdl.php .)
+ 2. Dê dois cliques no instalador, escolha a pasta (o padrão é a pasta
+    do usuário, sem pedir administrador) e marque se quer atalho na
+    Área de Trabalho. O atalho no Menu Iniciar já vem marcado.
+ 3. Depois é só abrir o programa pelo Menu Iniciar ou pelo atalho.
+    Para desinstalar, use "Aplicativos instalados" no Windows.
+    Sem instalador: o .exe avulso está em dist\ConfiguradorModem\
+    (copie a pasta inteira, não só o .exe) ou rode Iniciar.bat com Python 3.
+
+Como usar
+ 1. Dê dois cliques em dist\ConfiguradorModem.exe (não precisa instalar nada).
+    Para gerar o .exe no Windows, rode gerar_executavel.bat (veja abaixo).
+    (Alternativa para quem tem Python 3: dois cliques em Iniciar.bat.)
+ 2. Escolha a operadora/modelo (ou clique em "Procurar modem").
+ 3. Digite usuário e senha de acesso do modem e clique em Conectar.
+ 4. Escolha uma página no menu, altere os campos e clique em "Salvar alterações".
+    Se a página tiver mais de um formulário, todos os alterados são salvos.
+ - "QR do Wi-Fi": mostra um código para celulares entrarem na rede
+   (funciona sem conectar ao modem). Suporta WPA, WPA2 e WPA3.
+ - "Mapa da rede": desenha o modem no centro e os aparelhos ao redor,
+   com uma cor por tipo (celular, computador, TV, impressora, câmera...).
+   Clique num aparelho para ver os detalhes. Funciona mesmo sem conectar
+   no modem, porque ele procura os aparelhos na rede local.
+ - "Relatório": junta num só lugar tudo o que o programa registra —
+   alterações no modem, aparelhos novos na rede, agendamentos e backups —
+   com filtro por período e por tipo, e exporta em HTML ou CSV. Não
+   mostra senha, IP WAN, chave de Wi-Fi nem número de série.
+ - "Aparelhos na rede": lista quem está conectado na sua rede local.
+ - Perfis marcados como "(experimental)" nunca foram testados em modem real.
+ - Antes de cada alteração é gravado um backup na pasta "backups".
+   Para voltar atrás, use o botão "Restaurar backup..." (a senha do Wi-Fi
+   não é restaurada, porque o backup não guarda senhas — ela fica a atual).
+ - "Exportar HTML (diagnóstico)" agora remove senhas e números de série
+   antes de gravar, igual ao exportar.py.
+
+Não sei a senha: clique no botão "Não sei a senha" do programa.
+
+Adicionar um modem: crie um arquivo .json na pasta "perfis" (veja perfis/exemplo.json.txt).
+Se o arquivo estiver inválido, ele é ignorado e o motivo vai para o log
+(configurador.log, ao lado do programa).
+Ajudar a testar: rode "python exportar.py" e envie a pasta "paginas" (já sem senhas).
+
+Modems com perfil embutido (todos os novos são experimentais até serem
+confirmados num aparelho real — o programa avisa e faz backup antes):
+ - Vivo Fibra Askey RTF8225VW (confirmado)
+ - Intelbras GF1200 e similares (telas próprias, API /api/v1)
+ - TP-Link Archer C6, C7, A7, AX10 (interface HTML antiga; a nova, com
+   login criptografado, funciona com a biblioteca tplinkrouterc6u —
+   instale com o Iniciar.bat — mas só liga/desliga o Wi-Fi; trocar
+   nome/senha é pela página do modem no navegador)
+ - D-Link DIR-615, DIR-841, DIR-842
+ - Technicolor / Sagemcom da Claro/NET (TC7210, TG1692A, F@st 3890)
+ - Huawei EchoLife HG8245, EG8145V5 (192.168.100.1)
+ - ZTE ZXHN F660, F670, F680 (192.168.1.1)
+ - Nokia ONT G-140W, G-2426 (192.168.1.1)
+ - Outro modem: o modo genérico tenta descobrir o login e as páginas
+   sozinho. E o botão "Procurar modem" acha o modem na rede sem você
+   saber o IP nem o modelo.
+ - Modo simples: depois de conectar, o botão "Modo simples" mostra só
+   o nome e a senha do Wi-Fi, trocar a senha, reiniciar e o QR Code.
+ - Agendar Wi-Fi: o botão "Agendar Wi-Fi" liga/desliga o Wi-Fi ou
+   reinicia o modem em horários e dias da semana (o programa precisa
+   estar aberto na hora). Na lista de aparelhos, dá para bloquear um
+   aparelho — só funciona se o modelo do modem tiver essa função.
+ - TP-Link Archer novo: com login criptografado, agora conecta e
+   mostra redes, aparelhos e firmware (precisa instalar
+   tplinkrouterc6u — o Iniciar.bat já instala). Trocar o nome e a
+   senha do Wi-Fi no Archer novo ainda não dá pela biblioteca e
+   continua sendo pela página do modem no navegador.
+ - Mais modems: Multilaser RE163, Mercusys MW301R e Intelbras
+   Action RG 1200 / RF 1200 (todos experimentais).
+ - Modo escuro: botão "Modo escuro" na barra inferior; a escolha
+   fica guardada. O botão "Sobre" mostra a versão e os créditos.
+ - Histórico: o botão "Histórico" mostra tudo o que foi alterado
+   no modem, com data e hora, sem nunca gravar senha. O agendamento
+   pode rodar com o programa fechado pelo Agendador do Windows
+   (botão na janela de agendamentos; a senha fica guardada num
+   arquivo, só use no seu computador pessoal). Para adicionar um driver novo, veja drivers/COMO_CRIAR.md.
+ - Novidades da 1.10.0: "Alerta de aparelho novo" — o programa vigia
+   a rede e avisa (com som e uma janela) quando um aparelho desconhecido
+   entra, com os botões "Ver aparelhos" e "Ignorar" (que marca o aparelho
+   como conhecido para não avisar de novo). Dá para ligar, desligar e
+   mudar o intervalo na janela "Aparência". E "Gerar senha forte" no Modo
+   simples: cria uma senha difícil de adivinhar (com o módulo secrets),
+   mostra a força dela e o QR Code, e "Usar esta senha" troca a senha do
+   Wi-Fi pelo caminho que já existia. A senha gerada nunca vai para log
+   nem para arquivo. Tudo da 1.9.0 continua.
+ - Novidades da 1.9.0: "Histórico de velocidade" — cada teste de
+   velocidade feito no diagnóstico é guardado e aparece num gráfico
+   de linhas (download e upload), com filtro por período (7, 30, 90
+   dias ou tudo) e média, mínima e máxima. O botão "Medir agora"
+   mede na hora e já grava; "Limpar histórico" apaga tudo. O botão
+   fica na janela de diagnóstico e também na 3ª linha da janela
+   principal. Sem medição não há ponto no gráfico (nada é inventado).
+   Tudo da 1.8.0 continua.
+ - Novidades da 1.8.0: "Mapa da rede" (o modem no centro e os aparelhos
+   ao redor, com uma cor por tipo) e "Relatório" (tudo o que o programa
+   registra — alterações, aparelhos novos, agendamentos e backups — com
+   filtro e exportação em HTML/CSV). A janela alargou para 1080 px para
+   caberem os dois botões novos; os rótulos "QR do Wi-Fi", "Agendar" e
+   "Diagnóstico" foram encurtados por isso. Com fonte 12 a 2ª linha de
+   botões pode pedir mais largura que a janela — basta alargar a janela
+   (ela é redimensionável). Tudo da 1.7.0 continua.
+ - Novidades da 1.7.0: a janela "Aparelhos" mostra o fabricante de
+   cada aparelho, o tipo (celular, TV, impressora...), apelidos,
+   alerta de aparelho novo e exporta CSV/HTML; "Diagnóstico e
+   segurança" testa a rede, mede a velocidade, audita a segurança
+   do modem e gera um relatório HTML; o gerenciador de "Backups"
+   lista, restaura e exclui backups, e o botão "Desfazer" volta a
+   última alteração; "Conexões salvas" guarda os modems que você
+   usa (a senha, se quiser lembrar, vai para o Gerenciador de
+   Credenciais do Windows); o botão "Aparência" troca o tema e o
+   tamanho da letra; e "Verificar atualização" consulta o GitHub.
+   A lista de modems cresceu para 27 perfis (12 embutidos + 15 em
+   arquivos .json na pasta "perfis"), incluindo Linksys, Netgear,
+   Tenda, Zyxel e Huawei roteador/ONT. Tudo da 1.6.0 continua:
+   instalador, modo escuro, histórico, agendamento fechado e os
+   3 modems novos.
+
+Intelbras (GF1200 e similares) - telas próprias
+ - Wi-Fi: nome, senha, ativar/ocultar, "Gerar senha nova", QR Code e impressão da folha para clientes.
+ - Aparelhos conectados, Informações, Reinício diário e Reiniciar.
+ - O programa lembra o último modem e usuário (a senha NUNCA é guardada).
+ - Perfis próprios: coloque arquivos .json numa pasta "perfis" ao lado do .exe.
+ - O GF1200 já vem embutido no programa (experimental até ser confirmado
+   num aparelho real). Se o seu modelo precisar de outro IP, copie o
+   exemplo de perfis/exemplo.json.txt para um arquivo .json e ajuste o host.
+
+Gerar o executável (Windows, Python 3.10 ou mais novo)
+ 1. Dê dois cliques em gerar_executavel.bat (ele instala as
+    dependências de requirements.txt: qrcode e tplinkrouterc6u;
+    o keyring, para "Lembrar senha", é opcional e precisa de
+    pywin32 no Windows: pip install keyring pywin32).
+ 2. O .exe sai em dist\ConfiguradorModem\ConfiguradorModem.exe.
+ 3. Copie a pasta dist\ConfiguradorModem inteira para onde quiser usar.
+    (Não adianta copiar só o .exe: a pasta "perfis" vai junto.)
+ Para testar as correções sem gerar o .exe, rode: python -m unittest discover -s tests -v
+
+Aviso de segurança
+ - O programa fala com o modem por HTTP, na rede local. A senha de acesso
+   trafega na sua rede; use-o só na sua própria rede e troque a senha
+   padrão do modem (o programa avisa quando ela ainda é a de fábrica).
+ - Nunca envie a pasta "backups" nem a pasta "paginas" sem conferir:
+   os backups não guardam senhas, mas podem conter nomes de rede e IPs.
+
+Novidades da versão 1.10.0: veja MUDANCAS.md

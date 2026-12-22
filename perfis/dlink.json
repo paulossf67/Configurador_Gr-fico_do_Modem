@@ -1,0 +1,11 @@
+{
+  "id": "dlink",
+  "name": "D-Link - Roteador/modem (DIR, DSL) [não testado]",
+  "operator": "D-Link",
+  "model": "DIR / DSL",
+  "host": "192.168.0.1",
+  "user": "admin",
+  "hint": "Em modelos antigos a senha é vazia; nos novos está na etiqueta. Também tente 192.168.1.1.",
+  "login_kind": "auto",
+  "signature": "d-link"
+}

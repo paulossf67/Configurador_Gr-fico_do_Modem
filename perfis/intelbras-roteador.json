@@ -1,0 +1,12 @@
+{
+  "id": "intelbras-roteador",
+  "name": "Intelbras - Roteador Wi-Fi (GF1200 e similares)",
+  "operator": "Intelbras",
+  "model": "IWR / Action",
+  "host": "10.0.0.1",
+  "user": "admin",
+  "hint": "Ainda não testado: este perfil é para o roteador Intelbras (IWR / Action), que usa painel HTML, não a API do GF1200. Se o usuário/senha forem os padrões, o modem sugere trocá-los.",
+  "login_kind": "auto",
+  "signature": "intelbras",
+  "verified": false
+}

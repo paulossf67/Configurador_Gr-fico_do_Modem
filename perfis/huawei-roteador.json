@@ -1,0 +1,11 @@
+{
+  "id": "huawei-roteador",
+  "name": "Huawei - Roteador Wi-Fi (WS, AX) [não testado]",
+  "operator": "Huawei",
+  "model": "WS / AX",
+  "host": "192.168.3.1",
+  "user": "admin",
+  "hint": "Você cria a senha no primeiro acesso. Se esqueceu, só o reset de fábrica resolve.",
+  "login_kind": "auto",
+  "signature": "huawei"
+}

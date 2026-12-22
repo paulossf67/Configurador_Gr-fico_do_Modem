@@ -1,0 +1,11 @@
+{
+  "id": "multilaser",
+  "name": "Multilaser - Roteador/modem (RE, AC) [não testado]",
+  "operator": "Multilaser",
+  "model": "RE / AC",
+  "host": "192.168.1.1",
+  "user": "admin",
+  "hint": "Veja a etiqueta (muitas vezes admin/admin). Também tente 192.168.0.1.",
+  "login_kind": "auto",
+  "signature": "multilaser"
+}
