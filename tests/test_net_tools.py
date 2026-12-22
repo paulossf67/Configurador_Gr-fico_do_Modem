@@ -43,6 +43,10 @@ class LatencyTest(unittest.TestCase):
         self.assertIn("Wi-Fi", nt.latency_verdict({"gateway": lossy, "a": good}))
         self.assertIn("não responde", nt.latency_verdict({"gateway": dead, "a": dead}))
         self.assertIn("oscila", nt.latency_verdict({"gateway": good, "a": lossy}))
+        # destino que só bloqueia ping não é queda
+        self.assertIn("estável", nt.latency_verdict({"gateway": good, "a": dead, "b": good}))
+        slow = nt.latency_stats([300] * 10)
+        self.assertIn("lenta", nt.latency_verdict({"gateway": good, "a": dead, "b": slow}))
 
 
 class AuditTest(unittest.TestCase):

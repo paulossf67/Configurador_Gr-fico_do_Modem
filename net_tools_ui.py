@@ -8,11 +8,13 @@ import tkinter as tk
 import webbrowser
 from tkinter import filedialog, messagebox, ttk
 
+import conn_monitor
 import devices
 import net_tools
 import profiles
 import report
 import ui_style
+import upnp
 
 logger = logging.getLogger(__name__)
 
@@ -21,10 +23,12 @@ LEVEL_TEXT = {"alto": "ALTO", "medio": "MÉDIO", "info": "INFO"}
 
 
 class NetToolsWindow(tk.Toplevel):
-    def __init__(self, master, gateway="", modem=None):
+    def __init__(self, master, gateway="", modem=None, monitor=None):
         super().__init__(master)
         self.gateway = gateway
         self.modem = modem  # modem conectado no app (None = sem conexão)
+        # monitor: (ligado?, ligar/desligar) do app; None = só mostra o histórico.
+        self.monitor = monitor
         self.title("Ferramentas de rede")
         self.geometry("760x560")
         self.minsize(640, 460)
@@ -40,6 +44,8 @@ class NetToolsWindow(tk.Toplevel):
         self._build_dns()
         self._build_ips()
         self._build_usage()
+        self._build_outages()
+        self._build_upnp()
         self._build_wol()
         self._build_report()
         self.protocol("WM_DELETE_WINDOW", self._close)
@@ -432,6 +438,86 @@ class NetToolsWindow(tk.Toplevel):
             return
         self.after(500, self._use_poll)
 
+    # ---------- quedas de conexão ----------
+    @staticmethod
+    def _outages_path():
+        return conn_monitor.user_path()
+
+    def _build_outages(self):
+        f = self._tab("Quedas")
+        self.mon_var = tk.BooleanVar(value=bool(self.monitor and self.monitor[0]()))
+        chk = ttk.Checkbutton(f, text="Monitorar a internet em segundo plano (enquanto o programa estiver aberto)",
+                              variable=self.mon_var, command=self._toggle_monitor,
+                              state="normal" if self.monitor else "disabled")
+        chk.pack(anchor="w")
+        self.out_info = ttk.Label(f, text="", style="Muted.TLabel", wraplength=700)
+        self.out_info.pack(fill="x", pady=6)
+        self.out_tree = self._tree(f, (("inicio", "Caiu em", 160), ("fim", "Voltou em", 160),
+                                       ("dur", "Duração", 120)), 12)
+        bar = ttk.Frame(f)
+        bar.pack(fill="x", pady=(6, 0))
+        ttk.Button(bar, text="Atualizar", command=self.refresh_outages).pack(side="left")
+        ttk.Button(bar, text="Limpar histórico", command=self.clear_outages).pack(side="left", padx=6)
+        self.refresh_outages()
+
+    def _toggle_monitor(self):
+        if self.monitor:
+            self.monitor[1](self.mon_var.get())
+
+    def refresh_outages(self):
+        outages = conn_monitor.load_outages(self._outages_path())
+        self.out_tree.delete(*self.out_tree.get_children())
+        fmt = lambda t: t.replace("T", " ") if t else "—"
+        for o in reversed(outages[-100:]):
+            self.out_tree.insert("", "end", values=(fmt(o.get("start")), fmt(o.get("end")),
+                                                    conn_monitor.human_duration(o.get("seconds"))))
+        n, total = conn_monitor.summarize(outages, days=7)
+        self.last["outages"] = outages
+        self.out_info.config(text=(
+            f"Últimos 7 dias: {n} queda(s), {conn_monitor.human_duration(total)} fora do ar."
+            if outages else "Nenhuma queda registrada. Ligue o monitor para começar a registrar."))
+
+    def clear_outages(self):
+        if messagebox.askyesno("Limpar histórico", "Apagar o histórico de quedas?", parent=self):
+            conn_monitor.save_outages(self._outages_path(), [])
+            self.refresh_outages()
+
+    # ---------- portas abertas por UPnP ----------
+    def _build_upnp(self):
+        f = self._tab("Portas (UPnP)")
+        self.btn_upnp = ttk.Button(f, text="Ler do modem", style="Accent.TButton", command=self.run_upnp)
+        self.btn_upnp.pack(anchor="w")
+        self.upnp_info = ttk.Label(f, text=(
+            "Mostra as portas que programas e aparelhos pediram ao modem para abrir para a internet. "
+            "Se não reconhece alguma, feche-a na página do modem (UPnP ou redirecionamento de portas)."),
+            style="Muted.TLabel", wraplength=700)
+        self.upnp_info.pack(fill="x", pady=6)
+        self.upnp_tree = self._tree(f, (("ext", "Porta externa", 100), ("proto", "Protocolo", 80),
+                                        ("ip", "Aparelho", 120), ("int", "Porta interna", 100),
+                                        ("desc", "Descrição", 220)), 12)
+
+    def run_upnp(self, lister=None):
+        lister = lister or upnp.list_mappings
+        self.btn_upnp.config(state="disabled")
+        self.upnp_info.config(text="Procurando o modem...")
+        self.upnp_tree.delete(*self.upnp_tree.get_children())
+        self._bg(lister, self._upnp_done)
+
+    def _upnp_done(self, res, err):
+        self.btn_upnp.config(state="normal")
+        if err:
+            self.upnp_info.config(text=f"Erro: {err}")
+            return
+        maps, msg = res
+        if msg:
+            self.upnp_info.config(text=msg)
+            return
+        for m in maps:
+            self.upnp_tree.insert("", "end", values=(m["externa"], m["protocolo"], m["ip"],
+                                                     m["interna"], m["descricao"]))
+        self.upnp_info.config(text=(f"{len(maps)} porta(s) aberta(s) por UPnP."
+                                    if maps else "Nenhuma porta aberta por UPnP."))
+
     # ---------- Wake-on-LAN ----------
     def _build_wol(self):
         f = self._tab("Ligar PC (WoL)")
@@ -486,6 +572,10 @@ class NetToolsWindow(tk.Toplevel):
             ok = r["ms"] is not None and not r["hijack"]
             checks.append((f"DNS {r['name']}", ok, "redireciona domínios inexistentes" if r["hijack"]
                            else f"{r['ms']} ms" if r["ms"] is not None else "sem resposta"))
+        if self.last.get("outages"):
+            n, total = conn_monitor.summarize(self.last["outages"], days=7)
+            checks.append(("Quedas nos últimos 7 dias", n == 0,
+                           f"{n} queda(s), {conn_monitor.human_duration(total)} fora do ar"))
         findings = [(("critico" if lvl == "alto" else lvl), msg) for lvl, msg in self.last["findings"] or []]
         return report.build_report({"Modem": self.gateway or "—"}, checks=checks, findings=findings,
                                    devices=devices.load_history())

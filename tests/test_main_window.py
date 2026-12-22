@@ -11,13 +11,14 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(__file__))
 
+from fake_modem import FakeModem  # noqa: E402
+from tests_helpers import make_fake_modem  # noqa: E402
+
 import app as appmod  # noqa: E402
 import credits  # noqa: E402
 import modem as M  # noqa: E402
 import oui  # noqa: E402
 import settings_store  # noqa: E402
-from fake_modem import FakeModem  # noqa: E402
-from tests_helpers import make_fake_modem  # noqa: E402
 
 
 class _Base(unittest.TestCase):
@@ -200,3 +201,41 @@ class SessaoExpiradaTest(_Base):
             self.app.run(lambda: (_ for _ in ()).throw(M.SessionExpired()), lambda r, e: None)
             self.assertTrue(self.pump(lambda: self.app.modem is None))
         self.assertEqual(self.app.status.get(), "Desconectado.")
+
+
+class WatchActionsTest(_Base):
+    """Alerta de aparelho novo e monitor de quedas (watch_actions.WatchMixin)."""
+
+    def test_queda_e_volta_aparecem_no_status_e_no_historico(self):
+        from datetime import datetime, timedelta
+        start = datetime(2026, 1, 1, 12, 0)
+        with mock.patch("watch_actions.log_event") as log, \
+                mock.patch("watch_actions.device_alerts.notify") as notify:
+            self.app._show_conn_event("down", {"start": start, "end": None})
+            self.assertIn("fora do ar", self.app.status.get())
+            self.app._show_conn_event("up", {"start": start, "end": start + timedelta(seconds=125)})
+            self.assertIn("2 min 5 s", self.app.status.get())
+        self.assertEqual([c.args[0] for c in log.call_args_list], ["Queda de internet", "Internet voltou"])
+        self.assertEqual(notify.call_count, 2)
+
+    def test_ligar_e_desligar_o_monitor_guarda_a_escolha(self):
+        with mock.patch("conn_monitor.ConnectivityMonitor.start") as start:
+            self.app._set_conn_monitor(True)
+            start.assert_called_once()
+            self.assertIsNotNone(self.app._conn_mon)
+            self.assertTrue(self.app._conn_cfg()["enabled"])
+            self.app._set_conn_monitor(False)
+        self.assertIsNone(self.app._conn_mon)
+        self.assertFalse(self.app._conn_cfg()["enabled"])
+
+    def test_aparelho_novo_abre_o_aviso_e_ignorar_fecha(self):
+        new = [{"mac": "AA:BB:CC:00:11:22", "ip": "10.0.0.9", "nome": "tv"}]
+        with mock.patch("watch_actions.log_event"), \
+                mock.patch("watch_actions.device_alerts.notify"), \
+                mock.patch("watch_actions.device_alerts.alarm"), \
+                mock.patch.object(settings_store, "SETTINGS", Path(self.tmp.name) / "c2.json"):
+            self.app._show_new_devices(new)
+            popup = self.app._new_devices_popup
+            self.assertTrue(popup.winfo_exists())
+            self.app._close_new_devices_popup()
+        self.assertIsNone(self.app._new_devices_popup)

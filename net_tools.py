@@ -68,8 +68,11 @@ def latency_verdict(stats_by_target, gateway="gateway"):
                 "(sinal fraco, interferência ou rede congestionada).")
     if net and all(s["loss"] >= 100 for s in net):
         return "O modem responde, mas a internet não: problema na operadora ou no cabo/fibra do modem."
-    if net and any(bad(s) for s in net):
-        return "Rede local boa, mas a internet oscila: o problema tende a ser da operadora."
+    # Um destino que nunca responde ao ping enquanto os outros respondem só bloqueia ICMP
+    # (o 1.1.1.1 faz isso em algumas redes): não conta como problema.
+    alive = [s for s in net if s["loss"] < 100]
+    if any(bad(s) for s in alive):
+        return "Rede local boa, mas a internet oscila ou está lenta: o problema tende a ser da operadora."
     return "Conexão estável: sem perda relevante e com atraso baixo."
 
 
