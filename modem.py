@@ -727,7 +727,6 @@ def find_modems(profiles, hosts=None, timeout=3, progress=None, stop=None):
     """
     if hosts is None:
         hosts = candidate_hosts()
-    results = []
     done = [0]
 
     def job(host):
