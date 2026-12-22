@@ -238,3 +238,31 @@ def send_wol(mac, broadcast="255.255.255.255", port=9):
         s.sendto(pkt, (broadcast, port))
     finally:
         s.close()
+
+
+# ---------- 9. conflito e troca de IP ----------
+def own_duplicate_ips(run=subprocess.run):
+    """IPs do próprio PC que o Windows marcou como duplicados (conflito confirmado)."""
+    if sys.platform != "win32":
+        return []
+    cmd = ("Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.AddressState -match 'Dup' } "
+           "| ForEach-Object { $_.IPAddress }")
+    try:
+        p = run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True,
+                errors="replace", timeout=10, creationflags=_NOWIN)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [ln.strip() for ln in (p.stdout or "").splitlines() if ln.strip()]
+
+
+def ip_owner_changes(previous, rows):
+    """Compara com a última verificação. previous: {ip: mac}; rows: [(ip, mac, ...)].
+
+    Devolve ([(ip, mac_antigo, mac_novo)], mapa_atual). Um IP que passou para outro
+    aparelho pode ser troca normal do DHCP ou conflito de IP: o ARP só guarda um
+    dono por IP, então não dá para separar os dois casos só olhando a rede.
+    """
+    current = {ip: mac.upper() for ip, mac, *_ in rows if mac}
+    changes = [(ip, previous[ip], mac) for ip, mac in sorted(current.items())
+               if ip in previous and previous[ip] != mac]
+    return changes, current

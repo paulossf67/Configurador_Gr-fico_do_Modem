@@ -1,4 +1,5 @@
 """Janela "Ferramentas de rede": latência, segurança, Wi-Fi, DNS, Wake-on-LAN e relatório."""
+import json
 import logging
 import threading
 import tkinter as tk
@@ -7,6 +8,7 @@ from tkinter import filedialog, messagebox, ttk
 
 import devices
 import net_tools
+import profiles
 import report
 import ui_style
 
@@ -33,6 +35,7 @@ class NetToolsWindow(tk.Toplevel):
         self._build_security()
         self._build_wifi()
         self._build_dns()
+        self._build_ips()
         self._build_wol()
         self._build_report()
         self.protocol("WM_DELETE_WINDOW", self._close)
@@ -265,6 +268,64 @@ class NetToolsWindow(tk.Toplevel):
         ok = [r for r in res if r["ms"] is not None and not r["hijack"]]
         self.dns_info.config(text=f"Mais rápido: {ok[0]['name']} ({ok[0]['ms']} ms)." if ok
                              else "Nenhum DNS respondeu.")
+
+    # ---------- IPs (conflito / troca de dono) ----------
+    @staticmethod
+    def _ip_map_path():
+        return profiles.user_data_dir() / "ip_map.json"
+
+    def _build_ips(self):
+        f = self._tab("Conflito de IP")
+        self.btn_ips = ttk.Button(f, text="Verificar IPs", style="Accent.TButton", command=self.run_ips)
+        self.btn_ips.pack(anchor="w")
+        self.ips_info = ttk.Label(f, text=(
+            "Confirma conflito no seu PC e avisa quando um IP passou para outro aparelho desde a "
+            "última verificação. Isso pode ser troca normal do DHCP ou conflito: use a aba "
+            "'IP fixo' (em Compartilhamento) para reservar o IP e evitar os dois."),
+            style="Muted.TLabel", wraplength=700)
+        self.ips_info.pack(fill="x", pady=6)
+        self.ips_tree = self._tree(f, (("ip", "IP", 130), ("antes", "Dono antes (MAC)", 190),
+                                       ("agora", "Dono agora (MAC)", 190)), 10)
+
+    def run_ips(self, scan=None, duplicates=None):
+        import netscan  # aqui dentro: evita dependência circular na carga dos módulos
+        scan = scan or (lambda: netscan.scan(stop=self._stop))
+        duplicates = duplicates or net_tools.own_duplicate_ips
+        self.btn_ips.config(state="disabled")
+        self.ips_info.config(text="Procurando aparelhos...")
+        self.ips_tree.delete(*self.ips_tree.get_children())
+        path = self._ip_map_path()
+
+        def work():
+            try:
+                previous = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                previous = {}
+            changes, current = net_tools.ip_owner_changes(previous, scan())
+            try:
+                path.write_text(json.dumps(current, indent=1), encoding="utf-8")
+            except OSError:
+                logger.warning("Não foi possível salvar %s", path)
+            return changes, duplicates(), bool(previous)
+        self._bg(work, self._ips_done)
+
+    def _ips_done(self, res, err):
+        self.btn_ips.config(state="normal")
+        if err:
+            self.ips_info.config(text=f"Erro: {err}")
+            return
+        changes, dups, had_previous = res
+        for ip, old, new in changes:
+            self.ips_tree.insert("", "end", values=(ip, old, new))
+        parts = []
+        if dups:
+            parts.append("CONFLITO CONFIRMADO no seu PC: " + ", ".join(dups) + ".")
+        if changes:
+            parts.append(f"{len(changes)} IP(s) mudaram de aparelho desde a última vez.")
+        if not parts:
+            parts.append("Nada suspeito." if had_previous
+                         else "Primeira verificação salva: rode de novo mais tarde para comparar.")
+        self.ips_info.config(text=" ".join(parts))
 
     # ---------- Wake-on-LAN ----------
     def _build_wol(self):

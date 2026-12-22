@@ -141,6 +141,24 @@ class WolTest(unittest.TestCase):
         self.assertEqual(sock.return_value.sendto.call_args[0][1], ("255.255.255.255", 9))
 
 
+class IpChangeTest(unittest.TestCase):
+    def test_troca_de_dono(self):
+        prev = {"10.0.0.2": "AA:00", "10.0.0.3": "BB:00"}
+        rows = [("10.0.0.2", "cc:00", "x"), ("10.0.0.3", "BB:00", "y"), ("10.0.0.4", "DD:00", "z")]
+        changes, cur = nt.ip_owner_changes(prev, rows)
+        self.assertEqual(changes, [("10.0.0.2", "AA:00", "CC:00")])
+        self.assertEqual(cur["10.0.0.4"], "DD:00")
+
+    def test_primeira_vez_sem_alerta(self):
+        self.assertEqual(nt.ip_owner_changes({}, [("1.1.1.1", "AA", "")])[0], [])
+
+    def test_duplicados_do_pc(self):
+        run = mock.Mock(return_value=subprocess.CompletedProcess([], 0, "10.0.0.9\r\n\r\n", ""))
+        if sys.platform == "win32":
+            self.assertEqual(nt.own_duplicate_ips(run=run), ["10.0.0.9"])
+        self.assertEqual(nt.own_duplicate_ips(run=mock.Mock(side_effect=OSError)), [])
+
+
 class WindowTest(unittest.TestCase):
     def setUp(self):
         try:
@@ -196,6 +214,21 @@ class WindowTest(unittest.TestCase):
         w = net_tools_ui.NetToolsWindow(self.root, gateway="10.0.0.1")
         w.run_dns(ask=lambda ip, n: (12.0, 3, 0) if n.startswith("naoexiste") else (12.0, 0, 1))
         self._pump(lambda: "Mais rápido" in w.dns_info.cget("text"))
+        w.destroy()
+
+    def test_ips(self):
+        import tempfile
+        from pathlib import Path
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        w = net_tools_ui.NetToolsWindow(self.root)
+        with mock.patch.object(net_tools_ui.NetToolsWindow, "_ip_map_path",
+                               return_value=Path(tmp.name) / "m.json"):
+            w.run_ips(scan=lambda: [("10.0.0.2", "AA", "")], duplicates=lambda: [])
+            self._pump(lambda: "Primeira" in w.ips_info.cget("text"))
+            w.run_ips(scan=lambda: [("10.0.0.2", "BB", "")], duplicates=lambda: ["10.0.0.2"])
+            self._pump(lambda: "CONFLITO" in w.ips_info.cget("text"))
+        self.assertEqual(len(w.ips_tree.get_children()), 1)
         w.destroy()
 
     def test_wifi(self):
