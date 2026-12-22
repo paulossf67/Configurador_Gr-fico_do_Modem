@@ -488,7 +488,7 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
 
         Tudo é da rede local; funciona sem estar conectado ao painel do modem.
         """
-        net_tools_ui.NetToolsWindow(self, gateway=self.host.get().strip())
+        net_tools_ui.NetToolsWindow(self, gateway=self.host.get().strip(), modem=self.modem)
 
     def open_report(self):
         """Abre o relatório geral de atividades (histórico + aparelhos novos).

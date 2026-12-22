@@ -266,3 +266,78 @@ def ip_owner_changes(previous, rows):
     changes = [(ip, previous[ip], mac) for ip, mac in sorted(current.items())
                if ip in previous and previous[ip] != mac]
     return changes, current
+
+
+# ---------- 3. uso de banda por aparelho (se o modem expuser contadores) ----------
+_COUNTER_KEY = re.compile(r"rx|tx|recv|receiv|sent|byte|traffic|upload|download|flow", re.I)
+_MAC_ANY = re.compile(r"([0-9A-F]{2}[:-]){5}[0-9A-F]{2}", re.I)
+_NAME_KEYS = ("alias", "hostname", "host_name", "name", "device_name", "devicename", "ip", "ipaddr")
+
+
+def device_mac(dev):
+    """MAC (maiúsculo, com ':') de um dict de aparelho do modem, ou ''."""
+    for v in dev.values():
+        if isinstance(v, str) and _MAC_ANY.fullmatch(v.strip()):
+            return v.strip().upper().replace("-", ":")
+    return ""
+
+
+def device_label(dev):
+    low = {str(k).lower(): v for k, v in dev.items()}
+    for k in _NAME_KEYS:
+        if low.get(k):
+            return str(low[k])
+    return device_mac(dev)
+
+
+def find_counters(dev):
+    """Campos numéricos do aparelho que parecem contadores de tráfego. {campo: valor}."""
+    out = {}
+    for k, v in dev.items():
+        if isinstance(v, bool) or not _COUNTER_KEY.search(str(k)):
+            continue
+        try:
+            out[str(k)] = float(v)
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def snapshot_counters(devs):
+    """{mac: {'label': ..., 'counters': {...}}} só dos aparelhos que têm contador."""
+    snap = {}
+    for d in devs:
+        if not isinstance(d, dict):
+            continue
+        mac, counters = device_mac(d), find_counters(d)
+        if mac and counters:
+            snap[mac] = {"label": device_label(d), "counters": counters}
+    return snap
+
+
+def traffic_rates(prev, cur, seconds):
+    """Taxa em bytes/s por aparelho e contador entre duas fotos.
+
+    Contador que diminuiu (modem reiniciou ou zerou) é ignorado naquela rodada.
+    Devolve [(rótulo, mac, campo, bytes_por_s)] do maior para o menor.
+    """
+    if seconds <= 0:
+        return []
+    rows = []
+    for mac, now in cur.items():
+        before = prev.get(mac)
+        if not before:
+            continue
+        for key, val in now["counters"].items():
+            old = before["counters"].get(key)
+            if old is None or val < old:
+                continue
+            rows.append((now["label"], mac, key, (val - old) / seconds))
+    return sorted(rows, key=lambda r: -r[3])
+
+
+def human_rate(bps):
+    for unit, div in (("MB/s", 1_000_000), ("KB/s", 1_000)):
+        if bps >= div:
+            return f"{bps / div:.1f} {unit}"
+    return f"{bps:.0f} B/s"

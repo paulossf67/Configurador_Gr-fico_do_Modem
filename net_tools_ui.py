@@ -1,7 +1,9 @@
 """Janela "Ferramentas de rede": latência, segurança, Wi-Fi, DNS, Wake-on-LAN e relatório."""
 import json
 import logging
+import queue
 import threading
+import time
 import tkinter as tk
 import webbrowser
 from tkinter import filedialog, messagebox, ttk
@@ -19,9 +21,10 @@ LEVEL_TEXT = {"alto": "ALTO", "medio": "MÉDIO", "info": "INFO"}
 
 
 class NetToolsWindow(tk.Toplevel):
-    def __init__(self, master, gateway=""):
+    def __init__(self, master, gateway="", modem=None):
         super().__init__(master)
         self.gateway = gateway
+        self.modem = modem  # modem conectado no app (None = sem conexão)
         self.title("Ferramentas de rede")
         self.geometry("760x560")
         self.minsize(640, 460)
@@ -36,12 +39,17 @@ class NetToolsWindow(tk.Toplevel):
         self._build_wifi()
         self._build_dns()
         self._build_ips()
+        self._build_usage()
         self._build_wol()
         self._build_report()
         self.protocol("WM_DELETE_WINDOW", self._close)
 
     def _close(self):
         self._stop.set()
+        self._use_stop.set()
+        t = self._use_thread
+        if t is not None:
+            t.join(timeout=1)  # a thread guarda a janela; sem isso o Tk pode cair ao liberá-la
         self.destroy()
 
     def _bg(self, work, done):
@@ -326,6 +334,103 @@ class NetToolsWindow(tk.Toplevel):
             parts.append("Nada suspeito." if had_previous
                          else "Primeira verificação salva: rode de novo mais tarde para comparar.")
         self.ips_info.config(text=" ".join(parts))
+
+    # ---------- uso por aparelho ----------
+    USAGE_EVERY = 5  # segundos entre as leituras
+
+    def _build_usage(self):
+        f = self._tab("Uso por aparelho")
+        bar = ttk.Frame(f)
+        bar.pack(fill="x")
+        self.btn_use = ttk.Button(bar, text="Iniciar", style="Accent.TButton", command=self.start_usage)
+        self.btn_use.pack(side="left")
+        self.btn_use_stop = ttk.Button(bar, text="Parar", state="disabled", command=self.stop_usage)
+        self.btn_use_stop.pack(side="left", padx=6)
+        self.use_info = ttk.Label(f, text=(
+            "Lê do modem os contadores de tráfego de cada aparelho e mostra quem usa mais agora. "
+            "Precisa estar conectado ao modem, e só funciona se o modelo informar esses contadores."),
+            style="Muted.TLabel", wraplength=700)
+        self.use_info.pack(fill="x", pady=6)
+        self.use_tree = self._tree(f, (("nome", "Aparelho", 200), ("mac", "MAC", 150),
+                                       ("campo", "Contador", 150), ("taxa", "Agora", 100)), 12)
+        self._use_q = queue.Queue()
+        self._use_stop = threading.Event()
+        self._use_running = False
+        self._use_thread = None
+
+    def start_usage(self, sample=None):
+        """sample: função sem argumentos que devolve a lista de aparelhos do modem."""
+        if sample is None:
+            if self.modem is None or not hasattr(self.modem, "devices"):
+                messagebox.showwarning("Sem conexão", "Conecte-se a um modem que liste os aparelhos "
+                                       "(por exemplo, os Intelbras com API).", parent=self)
+                return
+            sample = self.modem.devices
+        self._use_stop.clear()
+        self._use_running = True
+        self.btn_use.config(state="disabled")
+        self.btn_use_stop.config(state="normal")
+        self.use_tree.delete(*self.use_tree.get_children())
+        self.use_info.config(text="Lendo o modem...")
+
+        def work():
+            prev, t_prev = None, 0.0
+            while not self._use_stop.is_set() and not self._stop.is_set():
+                try:
+                    devs = sample()
+                    now = time.monotonic()
+                    snap = net_tools.snapshot_counters(devs)
+                    if not snap and prev is None:
+                        keys = sorted({str(k) for d in devs if isinstance(d, dict) for k in d})
+                        self._use_q.put(("none", keys))
+                        return
+                    if prev is not None:
+                        self._use_q.put(("rates", net_tools.traffic_rates(prev, snap, now - t_prev)))
+                    prev, t_prev = snap, now
+                except Exception as e:  # o erro vai para a tela; a leitura para
+                    logger.exception("Falha ao ler o uso por aparelho")
+                    self._use_q.put(("error", str(e)))
+                    return
+                self._use_stop.wait(self.USAGE_EVERY)
+            self._use_q.put(("stopped", None))
+        self._use_thread = threading.Thread(target=work, daemon=True)
+        self._use_thread.start()
+        self._use_poll()
+
+    def stop_usage(self):
+        self._use_stop.set()
+
+    def _use_poll(self):
+        if not self.winfo_exists():
+            return
+        end = False
+        while True:
+            try:
+                kind, data = self._use_q.get_nowait()
+            except queue.Empty:
+                break
+            if kind == "rates":
+                self.use_tree.delete(*self.use_tree.get_children())
+                for label, mac, key, bps in data[:30]:
+                    self.use_tree.insert("", "end", values=(label, mac, key, net_tools.human_rate(bps)))
+                self.use_info.config(text=f"Atualiza a cada {self.USAGE_EVERY} s. "
+                                          "Os valores são a velocidade entre duas leituras.")
+            elif kind == "none":
+                self.use_info.config(text=(
+                    "Este modelo não informa contadores de tráfego por aparelho. Campos que ele "
+                    "devolve: " + (", ".join(data) or "nenhum") + "."))
+                end = True
+            elif kind == "error":
+                self.use_info.config(text=f"Erro ao ler o modem: {data}")
+                end = True
+            else:
+                end = True
+        if end:
+            self._use_running = False
+            self.btn_use.config(state="normal")
+            self.btn_use_stop.config(state="disabled")
+            return
+        self.after(500, self._use_poll)
 
     # ---------- Wake-on-LAN ----------
     def _build_wol(self):

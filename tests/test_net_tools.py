@@ -159,6 +159,36 @@ class IpChangeTest(unittest.TestCase):
         self.assertEqual(nt.own_duplicate_ips(run=mock.Mock(side_effect=OSError)), [])
 
 
+class UsageTest(unittest.TestCase):
+    DEV = {"alias": "tv", "mac": "aa-bb-cc-00-11-22", "ip": "10.0.0.5", "rx_bytes": "1000",
+           "tx_bytes": 500, "online": True}
+
+    def test_mac_e_nome(self):
+        self.assertEqual(nt.device_mac(self.DEV), "AA:BB:CC:00:11:22")
+        self.assertEqual(nt.device_label(self.DEV), "tv")
+        self.assertEqual(nt.device_label({"mac": "AA:BB:CC:00:11:22"}), "AA:BB:CC:00:11:22")
+
+    def test_contadores(self):
+        self.assertEqual(nt.find_counters(self.DEV), {"rx_bytes": 1000.0, "tx_bytes": 500.0})
+        self.assertEqual(nt.find_counters({"online": True, "x": "abc", "rx": "n/a"}), {})
+
+    def test_taxas(self):
+        a = nt.snapshot_counters([self.DEV])
+        b = nt.snapshot_counters([dict(self.DEV, rx_bytes=11000, tx_bytes=400)])  # tx zerou
+        rows = nt.traffic_rates(a, b, 5)
+        self.assertEqual(rows, [("tv", "AA:BB:CC:00:11:22", "rx_bytes", 2000.0)])
+        self.assertEqual(nt.traffic_rates(a, b, 0), [])
+        self.assertEqual(nt.traffic_rates({}, b, 5), [])
+
+    def test_sem_contador(self):
+        self.assertEqual(nt.snapshot_counters([{"mac": "AA:BB:CC:00:11:22", "online": True}]), {})
+
+    def test_human(self):
+        self.assertEqual(nt.human_rate(500), "500 B/s")
+        self.assertEqual(nt.human_rate(2500), "2.5 KB/s")
+        self.assertEqual(nt.human_rate(3_000_000), "3.0 MB/s")
+
+
 class WindowTest(unittest.TestCase):
     def setUp(self):
         try:
@@ -229,6 +259,36 @@ class WindowTest(unittest.TestCase):
             w.run_ips(scan=lambda: [("10.0.0.2", "BB", "")], duplicates=lambda: ["10.0.0.2"])
             self._pump(lambda: "CONFLITO" in w.ips_info.cget("text"))
         self.assertEqual(len(w.ips_tree.get_children()), 1)
+        w.destroy()
+
+    def test_uso_mostra_taxas(self):
+        w = net_tools_ui.NetToolsWindow(self.root)
+        w.USAGE_EVERY = 0.05
+        n = {"i": 0}
+
+        def sample():
+            n["i"] += 1
+            return [{"alias": "tv", "mac": "AA:BB:CC:00:11:22", "rx_bytes": n["i"] * 100000}]
+        w.start_usage(sample=sample)
+        self._pump(lambda: w.use_tree.get_children())
+        w.stop_usage()
+        w._use_thread.join(2)
+        self.assertEqual(w.use_tree.item(w.use_tree.get_children()[0], "values")[0], "tv")
+        w.destroy()
+
+    def test_uso_modelo_sem_contador(self):
+        w = net_tools_ui.NetToolsWindow(self.root)
+        w.start_usage(sample=lambda: [{"alias": "tv", "mac": "AA:BB:CC:00:11:22", "online": True}])
+        self._pump(lambda: "não informa" in w.use_info.cget("text"))
+        self.assertIn("alias", w.use_info.cget("text"))
+        w._use_thread.join(2)
+        w.destroy()
+
+    def test_uso_sem_modem_avisa(self):
+        w = net_tools_ui.NetToolsWindow(self.root)
+        with mock.patch.object(net_tools_ui.messagebox, "showwarning") as warn:
+            w.start_usage()
+        warn.assert_called_once()
         w.destroy()
 
     def test_wifi(self):
