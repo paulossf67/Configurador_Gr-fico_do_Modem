@@ -10,7 +10,7 @@ from settings_store import load_settings, remove_settings, save_settings
 try:
     import device_alerts
 except ImportError:  # sem o módulo, a aba de alertas só avisa
-    device_alerts = None
+    device_alerts = None  # type: ignore[assignment]
 
 #: Valores padrão das opções desta tela (também usados por "Restaurar padrões").
 DEFAULTS = {
