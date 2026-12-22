@@ -6,7 +6,7 @@ from pathlib import Path
 try:  # opcional: guarda senhas no Gerenciador de Credenciais do Windows
     import keyring
 except ImportError:  # sem keyring o programa não oferece "lembrar senha"
-    keyring = None
+    keyring = None  # type: ignore[assignment]
 KEYRING_SERVICE = "ConfiguradorModem"
 
 SETTINGS = Path(os.environ.get("APPDATA", Path.home())) / "ConfiguradorModem" / "config.json"
