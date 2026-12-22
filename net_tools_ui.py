@@ -1,0 +1,339 @@
+"""Janela "Ferramentas de rede": latência, segurança, Wi-Fi, DNS, Wake-on-LAN e relatório."""
+import logging
+import threading
+import tkinter as tk
+import webbrowser
+from tkinter import filedialog, messagebox, ttk
+
+import devices
+import net_tools
+import report
+import ui_style
+
+logger = logging.getLogger(__name__)
+
+PING_COUNT = 20
+LEVEL_TEXT = {"alto": "ALTO", "medio": "MÉDIO", "info": "INFO"}
+
+
+class NetToolsWindow(tk.Toplevel):
+    def __init__(self, master, gateway=""):
+        super().__init__(master)
+        self.gateway = gateway
+        self.title("Ferramentas de rede")
+        self.geometry("760x560")
+        self.minsize(640, 460)
+        ui_style.apply_style(self)
+        self._stop = threading.Event()
+        # Resultados para o relatório.
+        self.last = {"latency": None, "findings": None, "dns": None}
+        self.nb = ttk.Notebook(self)
+        self.nb.pack(fill="both", expand=True, padx=8, pady=8)
+        self._build_latency()
+        self._build_security()
+        self._build_wifi()
+        self._build_dns()
+        self._build_wol()
+        self._build_report()
+        self.protocol("WM_DELETE_WINDOW", self._close)
+
+    def _close(self):
+        self._stop.set()
+        self.destroy()
+
+    def _bg(self, work, done):
+        """Roda `work` numa thread e chama `done(resultado, erro)` na interface."""
+        box = {}
+
+        def run():
+            try:
+                box["v"] = work()
+            except Exception as e:  # o erro volta para a tela; não derruba a thread
+                logger.exception("Falha numa ferramenta de rede")
+                box["e"] = e
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+
+        def poll():
+            if not self.winfo_exists():
+                return
+            if t.is_alive():
+                self.after(120, poll)
+            else:
+                done(box.get("v"), box.get("e"))
+        self.after(120, poll)
+
+    def _tab(self, title):
+        f = ttk.Frame(self.nb, padding=8)
+        self.nb.add(f, text=title)
+        return f
+
+    @staticmethod
+    def _tree(parent, cols, height=10):
+        tree = ttk.Treeview(parent, columns=[c[0] for c in cols], show="headings", height=height)
+        for key, text, w in cols:
+            tree.heading(key, text=text)
+            tree.column(key, width=w, anchor="w")
+        tree.pack(fill="both", expand=True)
+        return tree
+
+    # ---------- latência ----------
+    def _build_latency(self):
+        f = self._tab("Latência")
+        bar = ttk.Frame(f)
+        bar.pack(fill="x")
+        self.btn_lat = ttk.Button(bar, text="Medir (20 pings cada)", style="Accent.TButton",
+                                  command=self.run_latency)
+        self.btn_lat.pack(side="left")
+        self.btn_lat_stop = ttk.Button(bar, text="Parar", state="disabled", command=self._stop_lat)
+        self.btn_lat_stop.pack(side="left", padx=6)
+        self.lat_info = ttk.Label(f, text="Mede o atraso e a perda até o modem e a internet.",
+                                  style="Muted.TLabel", wraplength=700)
+        self.lat_info.pack(fill="x", pady=6)
+        self.lat_tree = self._tree(f, (("alvo", "Destino", 200), ("perda", "Perda", 80),
+                                       ("media", "Média (ms)", 100), ("max", "Máx (ms)", 100),
+                                       ("jitter", "Variação", 100)), 5)
+        self.lat_verdict = ttk.Label(f, text="", wraplength=700, font=ui_style._font(10, bold=True))
+        self.lat_verdict.pack(fill="x", pady=8)
+        self._lat_stop = threading.Event()
+
+    def _lat_targets(self):
+        t = {}
+        if self.gateway:
+            t["gateway"] = self.gateway
+        t["Cloudflare (1.1.1.1)"] = "1.1.1.1"
+        t["Google (8.8.8.8)"] = "8.8.8.8"
+        return t
+
+    def _stop_lat(self):
+        self._lat_stop.set()
+
+    def run_latency(self, ping=None):
+        ping = ping or net_tools.ping_ms
+        self._lat_stop.clear()
+        self.btn_lat.config(state="disabled")
+        self.btn_lat_stop.config(state="normal")
+        self.lat_tree.delete(*self.lat_tree.get_children())
+        self.lat_verdict.config(text="")
+        targets = self._lat_targets()
+        self._samples = {k: [] for k in targets}
+
+        def work():
+            for _ in range(PING_COUNT):
+                for k, host in targets.items():
+                    if self._lat_stop.is_set() or self._stop.is_set():
+                        return
+                    self._samples[k].append(ping(host))
+        self._bg(work, self._lat_done)
+        self._lat_tick()
+
+    def _lat_tick(self):
+        if not self.winfo_exists() or str(self.btn_lat.cget("state")) != "disabled":
+            return
+        done = max((len(v) for v in self._samples.values()), default=0)
+        self.lat_info.config(text=f"Medindo... {done}/{PING_COUNT}")
+        self.after(300, self._lat_tick)
+
+    def _lat_done(self, _res, err):
+        self.btn_lat.config(state="normal")
+        self.btn_lat_stop.config(state="disabled")
+        if err:
+            self.lat_info.config(text=f"Erro: {err}")
+            return
+        stats = {k: net_tools.latency_stats(v) for k, v in self._samples.items() if v}
+        for k, s in stats.items():
+            self.lat_tree.insert("", "end", values=(
+                self.gateway + " (modem)" if k == "gateway" else k, f"{s['loss']}%",
+                s["avg"] if s["avg"] is not None else "—", s["max"] if s["max"] is not None else "—",
+                s["jitter"]))
+        self.last["latency"] = stats
+        self.lat_info.config(text="Medição concluída.")
+        self.lat_verdict.config(text=net_tools.latency_verdict(stats))
+
+    # ---------- segurança ----------
+    def _build_security(self):
+        f = self._tab("Segurança")
+        self.btn_sec = ttk.Button(f, text="Procurar portas perigosas", style="Accent.TButton",
+                                  command=self.run_security)
+        self.btn_sec.pack(anchor="w")
+        self.sec_info = ttk.Label(f, text="Varre os aparelhos da rede atrás de Telnet, RDP, VNC, "
+                                          "câmeras abertas e gerenciamento remoto.",
+                                  style="Muted.TLabel", wraplength=700)
+        self.sec_info.pack(fill="x", pady=6)
+        self.sec_tree = self._tree(f, (("nivel", "Nível", 70), ("msg", "Achado", 620)), 14)
+        self.sec_tree.tag_configure("alto", foreground="#b91c1c")
+        self.sec_tree.tag_configure("medio", foreground="#b45309")
+
+    def run_security(self, scan=None, audit=None):
+        import netscan  # aqui dentro: evita dependência circular na carga dos módulos
+        scan = scan or (lambda: netscan.scan(stop=self._stop))
+        audit = audit or net_tools.audit_ports
+        self.btn_sec.config(state="disabled")
+        self.sec_info.config(text="Procurando aparelhos e testando portas...")
+        self.sec_tree.delete(*self.sec_tree.get_children())
+
+        def work():
+            rows = [{"ip": ip, "nome": name} for ip, _mac, name in scan()]
+            return len(rows), audit(rows, stop=self._stop, gateway=self.gateway)
+        self._bg(work, self._sec_done)
+
+    def _sec_done(self, res, err):
+        self.btn_sec.config(state="normal")
+        if err:
+            self.sec_info.config(text=f"Erro: {err}")
+            return
+        n, findings = res
+        self.last["findings"] = [(lvl, msg) for lvl, msg in findings]
+        for lvl, msg in findings:
+            self.sec_tree.insert("", "end", values=(LEVEL_TEXT.get(lvl, lvl), msg), tags=(lvl,))
+        self.sec_info.config(text=f"{n} aparelho(s) testado(s): " + (
+            f"{len(findings)} achado(s)." if findings else "nenhuma porta perigosa aberta."))
+
+    # ---------- Wi-Fi ----------
+    def _build_wifi(self):
+        f = self._tab("Canais Wi-Fi")
+        self.btn_wifi = ttk.Button(f, text="Ler redes vizinhas", style="Accent.TButton",
+                                   command=self.run_wifi)
+        self.btn_wifi.pack(anchor="w")
+        self.wifi_info = ttk.Label(f, text="Mostra quais canais de 2,4 GHz estão mais cheios e "
+                                           "sugere o melhor (1, 6 ou 11).",
+                                   style="Muted.TLabel", wraplength=700)
+        self.wifi_info.pack(fill="x", pady=6)
+        self.wifi_tree = self._tree(f, (("ssid", "Rede", 300), ("canal", "Canal", 80),
+                                        ("sinal", "Sinal", 80)), 14)
+
+    def run_wifi(self, scan=None):
+        scan = scan or net_tools.scan_wifi
+        self.btn_wifi.config(state="disabled")
+        self.wifi_info.config(text="Lendo...")
+        self.wifi_tree.delete(*self.wifi_tree.get_children())
+        self._bg(scan, self._wifi_done)
+
+    def _wifi_done(self, res, err):
+        self.btn_wifi.config(state="normal")
+        if err:
+            self.wifi_info.config(text=f"Erro: {err}")
+            return
+        nets, msg = res
+        if msg:
+            self.wifi_info.config(text=msg)
+            return
+        for n in sorted(nets, key=lambda n: (n["channel"], -n["signal"])):
+            self.wifi_tree.insert("", "end", values=(n["ssid"], n["channel"], f"{n['signal']}%"))
+        best, load = net_tools.best_channel(nets)
+        self.wifi_info.config(text=(
+            f"{len(nets)} rede(s) vistas. Canal menos congestionado: {best} "
+            f"(carga {load[best]}). Troque o canal do seu Wi-Fi na página do modem."))
+
+    # ---------- DNS ----------
+    def _build_dns(self):
+        f = self._tab("DNS")
+        self.btn_dns = ttk.Button(f, text="Testar DNS", style="Accent.TButton", command=self.run_dns)
+        self.btn_dns.pack(anchor="w")
+        self.dns_info = ttk.Label(f, text="Compara a velocidade de resposta e avisa se algum DNS "
+                                          "redireciona domínios que não existem.",
+                                  style="Muted.TLabel", wraplength=700)
+        self.dns_info.pack(fill="x", pady=6)
+        self.dns_tree = self._tree(f, (("nome", "Servidor", 200), ("ip", "IP", 130),
+                                       ("ms", "Tempo (ms)", 100), ("obs", "Observação", 260)), 8)
+        ttk.Label(f, style="Muted.TLabel", wraplength=700, text=(
+            "Para trocar o DNS: no modem (rede/DHCP) para valer na casa toda, ou em Configurações > "
+            "Rede e Internet > Wi-Fi/Ethernet > Atribuição de servidor DNS, só neste PC.")
+        ).pack(fill="x", pady=8)
+
+    def run_dns(self, ask=None):
+        servers = dict(net_tools.DNS_SERVERS)
+        if self.gateway:
+            servers = {"Modem": self.gateway, **servers}
+        ask = ask or net_tools.dns_ask
+        self.btn_dns.config(state="disabled")
+        self.dns_info.config(text="Testando...")
+        self.dns_tree.delete(*self.dns_tree.get_children())
+        self._bg(lambda: net_tools.dns_benchmark(servers, ask=ask), self._dns_done)
+
+    def _dns_done(self, res, err):
+        self.btn_dns.config(state="normal")
+        if err:
+            self.dns_info.config(text=f"Erro: {err}")
+            return
+        self.last["dns"] = res
+        for r in res:
+            obs = ("REDIRECIONA domínios inexistentes!" if r["hijack"]
+                   else "Sem resposta" if r["ms"] is None else "")
+            self.dns_tree.insert("", "end", values=(r["name"], r["ip"],
+                                                    r["ms"] if r["ms"] is not None else "—", obs))
+        ok = [r for r in res if r["ms"] is not None and not r["hijack"]]
+        self.dns_info.config(text=f"Mais rápido: {ok[0]['name']} ({ok[0]['ms']} ms)." if ok
+                             else "Nenhum DNS respondeu.")
+
+    # ---------- Wake-on-LAN ----------
+    def _build_wol(self):
+        f = self._tab("Ligar PC (WoL)")
+        ttk.Label(f, style="Muted.TLabel", wraplength=700, text=(
+            "Envia o 'pacote mágico' para ligar um PC desligado. O PC precisa ter o Wake-on-LAN "
+            "ativo na BIOS e na placa de rede, e estar no cabo (no Wi-Fi quase nunca funciona).")
+        ).pack(fill="x", pady=(0, 6))
+        self.wol_tree = self._tree(f, (("apelido", "Apelido", 220), ("mac", "MAC", 180)), 10)
+        for mac, v in sorted(devices.load_history().items(), key=lambda kv: kv[1].get("apelido", "")):
+            self.wol_tree.insert("", "end", values=(v.get("apelido", ""), mac))
+        bar = ttk.Frame(f)
+        bar.pack(fill="x", pady=6)
+        ttk.Label(bar, text="Ou digite o MAC:").pack(side="left")
+        self.wol_mac = tk.StringVar()
+        ttk.Entry(bar, textvariable=self.wol_mac, width=22).pack(side="left", padx=6)
+        ttk.Button(bar, text="Ligar", style="Accent.TButton", command=self.wake).pack(side="left")
+        self.wol_info = ttk.Label(f, text="", style="Muted.TLabel")
+        self.wol_info.pack(fill="x")
+
+    def wake(self, send=None):
+        send = send or net_tools.send_wol
+        mac = self.wol_mac.get().strip()
+        if not mac:
+            sel = self.wol_tree.selection()
+            mac = self.wol_tree.item(sel[0], "values")[1] if sel else ""
+        try:
+            send(mac)
+        except ValueError as e:
+            self.wol_info.config(text=str(e))
+        except OSError as e:
+            self.wol_info.config(text=f"Não foi possível enviar: {e}")
+        else:
+            self.wol_info.config(text=f"Pacote enviado para {mac}. Aguarde o PC ligar.")
+
+    # ---------- relatório ----------
+    def _build_report(self):
+        f = self._tab("Relatório")
+        ttk.Label(f, style="Muted.TLabel", wraplength=700, text=(
+            "Gera um arquivo HTML com o que foi medido nesta janela (latência, DNS e segurança) "
+            "e os aparelhos já vistos. Rode as outras abas antes para o relatório sair completo. "
+            "Abra no navegador e imprima em PDF se quiser.")).pack(fill="x", pady=(0, 8))
+        ttk.Button(f, text="Gerar relatório...", style="Accent.TButton", command=self.make_report
+                   ).pack(anchor="w")
+
+    def build_report_html(self):
+        checks = []
+        for k, s in (self.last["latency"] or {}).items():
+            name = f"Latência {self.gateway} (modem)" if k == "gateway" else f"Latência {k}"
+            ok = s["loss"] < 5 and (s["avg"] or 0) <= 150
+            checks.append((name, ok, f"perda {s['loss']}%, média {s['avg']} ms, variação {s['jitter']} ms"))
+        for r in self.last["dns"] or []:
+            ok = r["ms"] is not None and not r["hijack"]
+            checks.append((f"DNS {r['name']}", ok, "redireciona domínios inexistentes" if r["hijack"]
+                           else f"{r['ms']} ms" if r["ms"] is not None else "sem resposta"))
+        findings = [(("critico" if lvl == "alto" else lvl), msg) for lvl, msg in self.last["findings"] or []]
+        return report.build_report({"Modem": self.gateway or "—"}, checks=checks, findings=findings,
+                                   devices=devices.load_history())
+
+    def make_report(self):
+        path = filedialog.asksaveasfilename(parent=self, defaultextension=".html",
+                                            initialfile="relatorio-rede.html",
+                                            filetypes=[("Página HTML", "*.html")])
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(self.build_report_html())
+        except OSError as e:
+            messagebox.showerror("Não salvou", str(e), parent=self)
+            return
+        webbrowser.open(path)

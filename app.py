@@ -23,6 +23,7 @@ import ui_style
 from netscan import NetworkWindow
 from wifiqr import WifiQrWindow
 import intelbras_ui
+import net_tools_ui
 from find_modem import FindModemWindow
 from history_log import HistoryWindow, load_events, log_event
 from modem import (AuthError, LockedError, NetworkError, SessionExpired, html_to_text,
@@ -317,6 +318,7 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
             self, self.host.get().strip(), modem=self.modem,
             on_event=lambda a, d: log_event(a, d))).pack(side="left", padx=(0, 4))
         ttk.Button(bar2, text="Mapa da rede", command=self.open_network_map).pack(side="left", padx=(0, 4))
+        ttk.Button(bar2, text="Ferramentas", command=self.open_net_tools).pack(side="left", padx=(0, 4))
         ttk.Button(bar2, text="Agendar", command=self.open_schedule_window).pack(side="left", padx=(0, 4))
         ttk.Button(bar2, text="Histórico", command=self.open_history).pack(side="left", padx=(0, 4))
         ttk.Button(bar2, text="Relatório", command=self.open_report).pack(side="left", padx=(0, 4))
@@ -480,6 +482,13 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
             return
         network_map.NetworkMapWindow(self, devices_list=None,
                                      modem_ip=self.host.get().strip())
+
+    def open_net_tools(self):
+        """Latência, portas perigosas, canais Wi-Fi, DNS, Wake-on-LAN e relatório.
+
+        Tudo é da rede local; funciona sem estar conectado ao painel do modem.
+        """
+        net_tools_ui.NetToolsWindow(self, gateway=self.host.get().strip())
 
     def open_report(self):
         """Abre o relatório geral de atividades (histórico + aparelhos novos).
