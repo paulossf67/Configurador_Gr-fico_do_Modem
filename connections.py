@@ -1,7 +1,6 @@
 """Conexões salvas (nome, perfil, IP, usuário) e senha opcional no Windows."""
-from tkinter import messagebox, simpledialog
-
 import logging
+from tkinter import messagebox, simpledialog
 
 from profiles import label
 from settings_store import KEYRING_SERVICE, keyring, load_settings, save_settings

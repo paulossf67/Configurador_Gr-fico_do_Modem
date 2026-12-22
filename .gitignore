@@ -14,3 +14,5 @@ configurador-modem/
 historico.json
 velocidade_historico.json
 velocidade_historico.json.tmp
+quedas.json
+ip_map.json

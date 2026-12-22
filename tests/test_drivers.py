@@ -64,8 +64,8 @@ class TestPerfisEDispatch(unittest.TestCase):
         for p in load_profiles():
             m = make_modem("192.168.0.1", p)
             self.assertEqual(m.profile.id, p.id)
-        from drivers.tplink import TplinkModem
         from drivers.huawei import HuaweiModem
+        from drivers.tplink import TplinkModem
         from intelbras import IntelbrasModem
         tplink = next(p for p in load_profiles() if p.id == "tplink-archer")
         self.assertIsInstance(make_modem("192.168.0.1", tplink), TplinkModem)

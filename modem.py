@@ -8,9 +8,9 @@ usuário e senha são XOR 0x1F caractere a caractere e enviados por POST para
 import http.cookiejar
 import logging
 import re
+import ssl
 import threading
 import time
-import ssl
 import urllib.error
 import urllib.parse
 import urllib.request

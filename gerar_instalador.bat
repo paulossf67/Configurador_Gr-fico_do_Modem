@@ -1,5 +1,5 @@
 @echo off
-REM Gera o instalador dist\Instalador\ConfiguradorModem-1.10.0-Setup.exe
+REM Gera o instalador dist\Instalador\ConfiguradorModem-1.11.0-Setup.exe
 REM (Inno Setup 6). Passos: 1) PyInstaller com o .spec, 2) ISCC com o .iss.
 REM So use no Windows, com Python 3.10 ou mais novo instalado.
 REM
@@ -59,6 +59,6 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo Pronto! O instalador esta em dist\Instalador\ConfiguradorModem-1.10.0-Setup.exe
+echo Pronto! O instalador esta em dist\Instalador\ConfiguradorModem-1.11.0-Setup.exe
 echo E so dar dois cliques nele para instalar o programa.
 pause

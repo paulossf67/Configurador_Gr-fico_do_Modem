@@ -1,7 +1,7 @@
-; Configurador do Modem 1.10.0 — instalador (Inno Setup 6)
+; Configurador do Modem 1.11.0 — instalador (Inno Setup 6)
 ; Para gerar o instalador no Windows: gerar_instalador.bat
 ; (ele primeiro gera o .exe com o PyInstaller e depois compila este
-; script com o ISCC, produzindo dist\Instalador\ConfiguradorModem-1.10.0-Setup.exe)
+; script com o ISCC, produzindo dist\Instalador\ConfiguradorModem-1.11.0-Setup.exe)
 ;
 ; Flags conferidas na documentação oficial do Inno Setup 6
 ; (https://documentation.help/Inno-Setup/topic_taskssection.htm):
@@ -12,7 +12,7 @@
 ; marcada por padrão; com "Flags: unchecked" ela começa desmarcada.
 
 #define MyAppName "Configurador do Modem"
-#define MyAppVersion "1.10.0"
+#define MyAppVersion "1.11.0"
 #define MyAppPublisher "Paulo Sérgio dos Santos Fontes"
 #define MyAppExeName "ConfiguradorModem.exe"
 

@@ -7,8 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from password_gen import (DEFAULT_LEN, PasswordGenWindow,
-                          generate_password, password_strength_label)
+from password_gen import DEFAULT_LEN, PasswordGenWindow, generate_password, password_strength_label
 
 
 class TestGeneratePassword(unittest.TestCase):

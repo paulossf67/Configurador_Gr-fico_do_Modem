@@ -1,9 +1,9 @@
-CONFIGURADOR GRÁFICO DO MODEM 1.10.0
+CONFIGURADOR GRÁFICO DO MODEM 1.11.0
 ===================================
 Como instalar (recomendado)
  1. Para gerar o instalador no Windows, dê dois cliques em gerar_instalador.bat.
     Ele gera o .exe e depois o instalador em
-    dist\Instalador\ConfiguradorModem-1.10.0-Setup.exe.
+    dist\Instalador\ConfiguradorModem-1.11.0-Setup.exe.
     (Precisa de Python 3.10 ou mais novo, do PyInstaller — o .bat instala —
     e do Inno Setup 6, em https://jrsoftware.org/isdl.php .)
  2. Dê dois cliques no instalador, escolha a pasta (o padrão é a pasta
@@ -83,6 +83,10 @@ confirmados num aparelho real — o programa avisa e faz backup antes):
    pode rodar com o programa fechado pelo Agendador do Windows
    (botão na janela de agendamentos; a senha fica guardada num
    arquivo, só use no seu computador pessoal). Para adicionar um driver novo, veja drivers/COMO_CRIAR.md.
+ - Novidades da 1.11.0: botão "Ferramentas" (latência, portas perigosas, canais Wi-Fi, DNS,
+   conflito de IP, uso por aparelho, quedas da internet, portas UPnP, ligar PC pela rede e
+   relatório) e, na janela de aparelhos, o botão "Compartilhamento" (pastas e impressoras,
+   diagnóstico, IP fixo e guia). Detalhes em MUDANCAS.md.
  - Novidades da 1.10.0: "Alerta de aparelho novo" — o programa vigia
    a rede e avisa (com som e uma janela) quando um aparelho desconhecido
    entra, com os botões "Ver aparelhos" e "Ignorar" (que marca o aparelho
@@ -150,4 +154,4 @@ Aviso de segurança
  - Nunca envie a pasta "backups" nem a pasta "paginas" sem conferir:
    os backups não guardam senhas, mas podem conter nomes de rede e IPs.
 
-Novidades da versão 1.10.0: veja MUDANCAS.md
+Novidades da versão 1.11.0: veja MUDANCAS.md

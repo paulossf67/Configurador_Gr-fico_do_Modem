@@ -53,7 +53,7 @@ class ListSharesTest(unittest.TestCase):
         ok = subprocess.CompletedProcess([], 0, NET_VIEW_PT.encode("cp850"), b"")
         shares, err = sh.list_shares("1.2.3.4", run=lambda *a, **k: ok)
         self.assertEqual((len(shares), err), (2, ""))
-        bad = subprocess.CompletedProcess([], 2, b"", "Erro de sistema 5.".encode())
+        bad = subprocess.CompletedProcess([], 2, b"", b"Erro de sistema 5.")
         shares, err = sh.list_shares("1.2.3.4", run=lambda *a, **k: bad)
         self.assertEqual(shares, [])
         self.assertIn("Acesso negado", err)

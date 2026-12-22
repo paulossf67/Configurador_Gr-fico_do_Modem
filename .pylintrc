@@ -1,0 +1,11 @@
+[MASTER]
+ignore=build,dist,installer_output,tests
+
+[FORMAT]
+max-line-length=130
+max-module-lines=2000
+
+[MESSAGES CONTROL]
+# Docstrings em todo método e imports dentro de função (usados de propósito para evitar
+# dependência circular e acelerar a abertura) são ruído neste projeto.
+disable=C0114,C0115,C0116,C0415,W0718,W0201,R0902,R0903,R0912,R0913,R0914,R0915,R0917,W0212,C0103

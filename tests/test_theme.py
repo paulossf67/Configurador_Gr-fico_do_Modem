@@ -10,8 +10,8 @@ import sys
 import tempfile
 import tkinter as tk
 import unittest
-from tkinter import ttk
 from pathlib import Path
+from tkinter import ttk
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))

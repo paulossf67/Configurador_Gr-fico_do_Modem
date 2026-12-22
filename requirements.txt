@@ -1,4 +1,4 @@
-# Dependências do Configurador Gráfico do Modem 1.10.0
+# Dependências do Configurador Gráfico do Modem 1.11.0
 # Só qrcode e tplinkrouterc6u são externas; o resto é biblioteca padrão
 # do Python (tkinter, urllib, etc.). Versão fixada para o comportamento
 # não mudar numa atualização futura.

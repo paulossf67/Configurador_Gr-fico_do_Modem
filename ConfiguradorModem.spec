@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Configurador Gráfico do Modem 1.10.0 — PyInstaller 6
+# Configurador Gráfico do Modem 1.11.0 — PyInstaller 6
 # Conferido contra a documentação oficial:
 # https://pyinstaller.org/en/v6.11.1/spec-files.html
 # Com um arquivo .spec, só valem opções de build na linha de comando

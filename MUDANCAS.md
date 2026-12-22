@@ -1,3 +1,38 @@
+## Versão 1.11.0 — ferramentas de rede e compartilhamentos
+
+- **Compartilhamento** (`share_helper.py`): na janela de aparelhos, o botão
+  "Compartilhamento" abre uma janela com 4 abas: *Pastas e impressoras*
+  (testa as portas 445/139/631/9100/515 e lista os compartilhamentos com
+  `net view`, abrindo `\\IP\pasta` no Explorer), *Diagnóstico* (ping, mesma
+  sub-rede, porta 445, perfil de rede Público/Particular, nome e listagem,
+  com a provável causa), *IP fixo* (passo a passo da reserva de DHCP no
+  modem; não configura o modem sozinho) e *Guia*. Nenhuma senha é pedida
+  nem guardada.
+- **Ferramentas** (`net_tools.py`, `net_tools_ui.py`; botão "Ferramentas"):
+  *Latência* (20 pings no modem e na internet, com perda, média, variação
+  e onde está o problema; um destino que só bloqueia ping não conta como
+  queda), *Segurança* (Telnet, FTP, RDP, VNC, TR-069, câmeras e MQTT
+  abertos), *Canais Wi-Fi* (lê as redes vizinhas e sugere 1, 6 ou 11),
+  *DNS* (compara tempos e detecta DNS que redireciona domínios que não
+  existem), *Conflito de IP* (duplicado no PC e IP que mudou de aparelho),
+  *Uso por aparelho* (lê os contadores de tráfego do modem; se o modelo não
+  informar, mostra os campos que ele devolve), *Quedas*, *Portas (UPnP)*,
+  *Ligar PC (WoL)* e *Relatório* (HTML).
+- **Monitor de conexão** (`conn_monitor.py`): testa a internet em segundo
+  plano (8.8.8.8, 1.1.1.1, 9.9.9.9; só é queda quando todos falham por
+  3 rodadas), registra cada queda com a duração em `quedas.json` e avisa
+  ao cair e ao voltar (status, histórico e notificação). Desligado por
+  padrão; liga na aba *Quedas*. Chave `monitor_conexao` no `config.json`.
+- **UPnP** (`upnp.py`): lê as portas que o modem abriu para a internet por
+  UPnP (SSDP + SOAP `GetGenericPortMappingEntry`). Só leitura.
+- **Organização**: o alerta de aparelho novo e o monitor saíram do
+  `app.py` para `watch_actions.py` (`WatchMixin`); `save`, `dump` e
+  `load_selected` ganharam guarda para quando o modem desconecta no meio.
+  Novos `pyproject.toml` (Ruff) e `.pylintrc`; imports ordenados; `type:
+  ignore` nos módulos opcionais; mypy do CI cobre os módulos novos.
+- Já existia e continua: o controle por horário (aba *Agendar*: bloquear e
+  desbloquear aparelho).
+
 ## Versão 1.10.0 — alerta de aparelho novo e gerador de senha forte
 
 - **Alerta de aparelho novo** (`device_alerts.py`, `DeviceWatcher`): o

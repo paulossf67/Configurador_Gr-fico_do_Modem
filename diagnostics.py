@@ -1,7 +1,7 @@
 """Janela de Diagnóstico: resumo da conexão, testes de rede, segurança e reinício."""
 import logging
-import time
 import socket
+import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 

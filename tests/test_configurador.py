@@ -13,13 +13,13 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from intelbras_auth import decode, encode  # noqa: E402
-from modem import _urlencode, detect, parse_forms, sanitize_html  # noqa: E402
-from intelbras import IntelbrasModem  # noqa: E402
-from profiles import GENERIC, VIVO_ASKEY, load_profiles  # noqa: E402
-from wifiqr import generate_password, wifi_payload  # noqa: E402
 import netscan  # noqa: E402
 import ui_style  # noqa: E402
+from intelbras import IntelbrasModem  # noqa: E402
+from intelbras_auth import decode, encode  # noqa: E402
+from modem import _urlencode, detect, parse_forms, sanitize_html  # noqa: E402
+from profiles import GENERIC, VIVO_ASKEY, load_profiles  # noqa: E402
+from wifiqr import generate_password, wifi_payload  # noqa: E402
 
 
 class TestParseForms(unittest.TestCase):
@@ -62,7 +62,7 @@ class TestSanitize(unittest.TestCase):
     def test_urlencode_aceita_emoji_e_acento(self):
         # latin-1 para acento, utf-8 para emoji — sem estourar exceção.
         self.assertIn(b"Casa", _urlencode({"ssid": "Casa"}))
-        self.assertIn("Caf%C3%A9".encode(), _urlencode({"ssid": "Café 🏠"}))
+        self.assertIn(b"Caf%C3%A9", _urlencode({"ssid": "Café 🏠"}))
 
 
 class TestIntelbrasAuth(unittest.TestCase):
@@ -189,8 +189,8 @@ class TestUiStyle(unittest.TestCase):
             self.skipTest(f"sem display: {e}")
         try:
             style = ui_style.apply_style(root)
-            self.assertIn("Accent.TButton", style.theme_names() and
-                          [e for e in ("Accent.TButton",)] or ["Accent.TButton"])
+            self.assertIn("Accent.TButton", (style.theme_names() and
+                          [e for e in ("Accent.TButton",)]) or ["Accent.TButton"])
             header = ui_style.make_header(root, "Titulo", "Subtitulo")
             self.assertTrue(header.winfo_exists())
         finally:

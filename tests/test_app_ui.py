@@ -13,10 +13,11 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(__file__))
 
+from fake_modem import FakeModem  # noqa: E402
+
 import app as appmod  # noqa: E402
 import modem as M  # noqa: E402
 import netscan  # noqa: E402
-from fake_modem import FakeModem  # noqa: E402
 
 FORM = ('<form action="x" method="post"><input name="ssid" value="Casa">'
         '<input name="wpakey" type="password" value="segredo123">'

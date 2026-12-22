@@ -1,0 +1,19 @@
+# Configuração das ferramentas de qualidade (Ruff). O CI roda só mypy e testes;
+# estas regras servem para o editor mostrar só o que importa.
+[tool.ruff]
+line-length = 130
+target-version = "py310"
+extend-exclude = ["build", "dist", "installer_output"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "RUF"]
+ignore = [
+    "B008",    # lambda com valor padrão avaliado de propósito (ex.: host capturado na thread principal)
+    "RUF001", "RUF002", "RUF003",  # acentos e símbolos em português são intencionais
+    "UP015",
+    "RUF100",  # os # noqa antigos documentam regras de outros linters; deixar
+    "RUF012", "E731", "B905", "RUF005",  # estilo: sem ganho real aqui
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E402", "B", "RUF012"]
