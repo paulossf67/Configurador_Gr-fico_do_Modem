@@ -17,7 +17,9 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 import credits
 import devices
 import intelbras_ui
+import net_tools
 import net_tools_ui
+import netscan
 import profiles
 import settings_ui
 import ui_style
@@ -849,6 +851,14 @@ class App(ConnectionsMixin, BackupMixin, WatchMixin, tk.Tk):
             self.btn_conn.config(state="normal")
         self.status.set("Já pode tentar conectar de novo.")
 
+    def _network_hint(self):
+        """Explica quando o modem salvo está fora da rede onde o PC está agora."""
+        try:
+            return net_tools.reach_hint(self.host.get().strip(), netscan._local_network(),
+                                        netscan.local_ip())
+        except (OSError, ValueError):
+            return ""
+
     def _login_failed(self, err):
         """Mensagem específica por tipo de erro (senha, bloqueio, rede)."""
         if isinstance(err, LockedError):
@@ -863,8 +873,10 @@ class App(ConnectionsMixin, BackupMixin, WatchMixin, tk.Tk):
             if messagebox.askyesno("Senha recusada", f"{err}\n\nQuer ver dicas para achar a senha?"):
                 self.help_password()
         elif isinstance(err, NetworkError):
-            messagebox.showerror("Sem comunicação", f"{err}\n\nConfira se o IP está certo e se você está "
-                                 "conectado à rede do modem (use 'Procurar modem').")
+            hint = self._network_hint()
+            messagebox.showerror("Sem comunicação", f"{err}\n\n" + (
+                hint or "Confira se o IP está certo e se você está conectado à rede do modem "
+                "(use 'Procurar modem')."))
         else:
             messagebox.showerror("Erro", str(err))
 

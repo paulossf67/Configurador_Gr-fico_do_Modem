@@ -3,6 +3,7 @@
 Tudo recebe as funções de rede por parâmetro (ping, consulta, etc.) para
 poder ser testado sem rede. Nada aqui usa senha.
 """
+import ipaddress
 import logging
 import random
 import re
@@ -241,6 +242,25 @@ def send_wol(mac, broadcast="255.255.255.255", port=9):
         s.sendto(pkt, (broadcast, port))
     finally:
         s.close()
+
+
+# ---------- modem fora da rede do PC ----------
+def reach_hint(host, local_net, my_ip=""):
+    """Dica quando o modem está fora da rede do PC; '' se está na mesma rede (ou não dá para saber).
+
+    O erro de conexão por timeout é igual para "modem desligado" e "PC no Wi-Fi errado";
+    comparar o IP do modem com a rede do PC separa os dois casos.
+    """
+    try:
+        if local_net is None or ipaddress.ip_address(host) in local_net:
+            return ""
+    except ValueError:
+        return ""
+    guess = next(local_net.hosts(), None)
+    who = f" (IP {my_ip})" if my_ip else ""
+    tip = f" O roteador desta rede costuma ser {guess}; use 'Procurar modem'." if guess else ""
+    return (f"Seu PC está na rede {local_net}{who}, mas o modem {host} está fora dela: "
+            f"você deve estar no Wi-Fi ou cabo errado.{tip}")
 
 
 # ---------- 9. conflito e troca de IP ----------

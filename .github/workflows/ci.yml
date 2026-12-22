@@ -3,10 +3,13 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: windows-latest
+    # O 3.14 é a versão que o programa usa no dia a dia; se alguma dependência ainda não
+    # tiver pacote para ela, o aviso não deve derrubar o CI das versões já validadas.
+    continue-on-error: ${{ matrix.python == '3.14' }}
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.10", "3.12"]
+        python: ["3.10", "3.12", "3.14"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -1,4 +1,5 @@
 """Testes das ferramentas de rede (sem rede de verdade)."""
+import gc
 import os
 import subprocess
 import sys
@@ -145,6 +146,32 @@ class WolTest(unittest.TestCase):
         self.assertEqual(sock.return_value.sendto.call_args[0][1], ("255.255.255.255", 9))
 
 
+class ReachHintTest(unittest.TestCase):
+    NET = __import__("ipaddress").ip_network("192.168.100.0/24")
+
+    def test_modem_fora_da_rede(self):
+        h = nt.reach_hint("10.0.0.1", self.NET, "192.168.100.12")
+        self.assertIn("192.168.100.0/24", h)
+        self.assertIn("10.0.0.1", h)
+        self.assertIn("192.168.100.1", h)
+
+    def test_mesma_rede_ou_sem_dados(self):
+        self.assertEqual(nt.reach_hint("192.168.100.1", self.NET), "")
+        self.assertEqual(nt.reach_hint("10.0.0.1", None), "")
+        self.assertEqual(nt.reach_hint("não é ip", self.NET), "")
+
+
+class ShutdownTest(unittest.TestCase):
+    def test_reconhece_o_encerramento(self):
+        import netscan
+        e = RuntimeError("cannot schedule new futures after interpreter shutdown")
+        self.assertTrue(netscan.shutting_down(None, e))
+        stop = threading.Event()
+        self.assertFalse(netscan.shutting_down(stop, RuntimeError("outro erro")))
+        stop.set()
+        self.assertTrue(netscan.shutting_down(stop, RuntimeError("outro erro")))
+
+
 class IpChangeTest(unittest.TestCase):
     def test_troca_de_dono(self):
         prev = {"10.0.0.2": "AA:00", "10.0.0.3": "BB:00"}
@@ -201,6 +228,7 @@ class WindowTest(unittest.TestCase):
             self.skipTest("sem display")
         self.root.withdraw()
         self.addCleanup(self.root.destroy)
+        self.addCleanup(gc.collect)  # coleta aqui, na thread principal: o Tk cai se uma thread coletar uma Variable
         p = mock.patch.object(net_tools_ui.devices, "load_history",
                               return_value={"AA:BB:CC:00:11:22": {"apelido": "PC sala"}})
         p.start()
@@ -293,6 +321,30 @@ class WindowTest(unittest.TestCase):
         with mock.patch.object(net_tools_ui.messagebox, "showwarning") as warn:
             w.start_usage()
         warn.assert_called_once()
+        w.destroy()
+
+    def test_fechar_a_janela_mae_para_as_varreduras(self):
+        mae = tk.Toplevel(self.root)
+        w = net_tools_ui.NetToolsWindow(mae)
+        self.assertFalse(w._stop.is_set())
+        mae.destroy()  # o Tk destrói a filha sem chamar _close
+        self.root.update()
+        self.assertTrue(w._stop.is_set())
+        self.assertTrue(w._use_stop.is_set())
+
+    def test_erro_de_encerramento_nao_vai_para_o_log_nem_para_a_tela(self):
+        w = net_tools_ui.NetToolsWindow(self.root)
+        got = []
+
+        def work():
+            raise RuntimeError("cannot schedule new futures after interpreter shutdown")
+        with self.assertNoLogs(net_tools_ui.logger, level="ERROR"):
+            w._bg(work, lambda r, e: got.append((r, e)))
+            end = time.time() + 1
+            while time.time() < end:
+                self.root.update()
+                time.sleep(0.02)
+        self.assertEqual(got[0][0], None)  # terminou sem resultado; sem erro registrado
         w.destroy()
 
     def test_wifi(self):

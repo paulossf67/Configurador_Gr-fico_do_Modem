@@ -64,6 +64,15 @@ def _local_network():
     return ipaddress.ip_network(me + "/24", strict=False)
 
 
+def shutting_down(stop, exc):
+    """True se o RuntimeError veio do programa estar fechando (não é falha da varredura).
+
+    Com o Python encerrando, criar threads novas levanta "cannot schedule new futures
+    after interpreter shutdown"; isso não merece aviso nem pilha no log.
+    """
+    return sys.is_finalizing() or (stop is not None and stop.is_set()) or "interpreter shutdown" in str(exc)
+
+
 def _ping(ip):
     cmd = ["ping", "-n", "1", "-w", "700", ip] if sys.platform == "win32" else ["ping", "-c", "1", "-W", "1", ip]
     return subprocess.run(cmd, capture_output=True, creationflags=_NOWIN).returncode == 0
@@ -196,6 +205,9 @@ class NetworkWindow(tk.Toplevel):
         self._last_block = True  # True = bloquear, False = desbloquear
         self._queue = queue.Queue()
         self._stop = threading.Event()
+        # Quando o programa fecha, o Tk destrói as janelas filhas sem chamar _close:
+        # o <Destroy> garante que a varredura em andamento receba o sinal de parada.
+        self.bind("<Destroy>", lambda e: self._stop.set() if e.widget is self else None)
         self._running = False
         self._block_running = False
         self._busy = 0          # tarefas pontuais (portas, fabricantes)
@@ -307,6 +319,11 @@ class NetworkWindow(tk.Toplevel):
                 raw = scan(prog, stop=self._stop)
                 self._queue.put(("stage", "Identificando aparelhos..."))
                 res, err = enrich(raw, self.gateway, self.history, self._stop), None
+            except RuntimeError as e:
+                if shutting_down(self._stop, e):
+                    return
+                logger.exception("Falha na varredura")
+                res, err = [], e
             except Exception as e:  # noqa: BLE001
                 logger.exception("Falha na varredura")
                 res, err = [], e

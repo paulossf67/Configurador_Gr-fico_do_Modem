@@ -1,5 +1,6 @@
 """Testes do share_helper: leitura do `net view`, diagnóstico e janela (sem rede)."""
 import ipaddress
+import gc
 import os
 import subprocess
 import sys
@@ -109,6 +110,7 @@ class WindowTest(unittest.TestCase):
             self.skipTest("sem display")
         self.root.withdraw()
         self.addCleanup(self.root.destroy)
+        self.addCleanup(gc.collect)  # coleta aqui, na thread principal: o Tk cai se uma thread coletar uma Variable
 
     def _pump(self, win, cond):
         end = time.time() + 5

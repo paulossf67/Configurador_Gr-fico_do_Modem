@@ -239,3 +239,25 @@ class WatchActionsTest(_Base):
             self.assertTrue(popup.winfo_exists())
             self.app._close_new_devices_popup()
         self.assertIsNone(self.app._new_devices_popup)
+
+
+class DicaDeRedeTest(_Base):
+    def test_timeout_com_modem_em_outra_rede_explica_o_wifi_errado(self):
+        import ipaddress
+        self.app.host.set("10.0.0.1")
+        with mock.patch.object(appmod.netscan, "_local_network",
+                               return_value=ipaddress.ip_network("192.168.100.0/24")), \
+                mock.patch.object(appmod.netscan, "local_ip", return_value="192.168.100.12"):
+            self.app._login_failed(M.NetworkError("Não foi possível falar com o modem: timed out"))
+        text = appmod.messagebox.showerror.call_args[0][1]
+        self.assertIn("fora dela", text)
+        self.assertIn("192.168.100.0/24", text)
+
+    def test_mesma_rede_mantem_a_mensagem_antiga(self):
+        import ipaddress
+        self.app.host.set("10.0.0.1")
+        with mock.patch.object(appmod.netscan, "_local_network",
+                               return_value=ipaddress.ip_network("10.0.0.0/24")), \
+                mock.patch.object(appmod.netscan, "local_ip", return_value="10.0.0.5"):
+            self.app._login_failed(M.NetworkError("timed out"))
+        self.assertIn("Procurar modem", appmod.messagebox.showerror.call_args[0][1])

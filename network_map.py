@@ -120,6 +120,9 @@ class NetworkMapWindow(tk.Toplevel):
         self.history = devices.load_history()
         self._queue = queue.Queue()
         self._stop = threading.Event()
+        # Quando o programa fecha, o Tk destrói as janelas filhas sem chamar _close:
+        # o <Destroy> garante que a varredura em andamento receba o sinal de parada.
+        self.bind("<Destroy>", lambda e: self._stop.set() if e.widget is self else None)
         self._running = False
         self._poll_job = None
         self._nodes = []       # resultado de compute_layout
@@ -283,6 +286,11 @@ class NetworkMapWindow(tk.Toplevel):
                 raw = netscan.scan(stop=self._stop)
                 res = netscan.enrich(raw, self.gateway, self.history, self._stop)
                 self._queue.put(("result", res, None))
+            except RuntimeError as e:
+                if netscan.shutting_down(self._stop, e):
+                    return  # o programa está fechando: sem aviso nem erro no log
+                logger.exception("Falha na varredura do mapa")
+                self._queue.put(("result", [], e))
             except Exception as e:  # noqa: BLE001
                 logger.exception("Falha na varredura do mapa")
                 self._queue.put(("result", [], e))

@@ -1,4 +1,5 @@
 """Testes do monitor de conexão, do histórico de quedas e da leitura de UPnP (sem rede)."""
+import gc
 import os
 import sys
 import tempfile
@@ -159,6 +160,7 @@ class WindowTest(unittest.TestCase):
             self.skipTest("sem display")
         self.root.withdraw()
         self.addCleanup(self.root.destroy)
+        self.addCleanup(gc.collect)  # coleta aqui, na thread principal: o Tk cai se uma thread coletar uma Variable
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         p = mock.patch.object(cm, "user_path", return_value=Path(self.tmp.name) / "q.json")

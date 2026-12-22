@@ -172,5 +172,29 @@ class TestNetworkMapWindow(unittest.TestCase):
             root.destroy()
 
 
+
+class TestEncerramento(unittest.TestCase):
+    def test_varredura_que_cai_no_encerramento_nao_registra_erro(self):
+        import time
+        try:
+            root = tk.Tk()
+            root.withdraw()
+        except tk.TclError:
+            self.skipTest("sem display")
+        try:
+            boom = RuntimeError("cannot schedule new futures after interpreter shutdown")
+            with mock.patch.object(nm.netscan, "scan", side_effect=boom), \
+                    self.assertNoLogs(nm.logger, level="ERROR"):
+                win = nm.NetworkMapWindow(root, devices_list=None, modem_ip="10.0.0.1")
+                end = time.time() + 1
+                while time.time() < end:
+                    root.update()
+                    time.sleep(0.02)
+            self.assertTrue(win._queue.empty())  # nada de resultado de erro para a tela
+            win.destroy()
+        finally:
+            root.destroy()
+
+
 if __name__ == "__main__":
     unittest.main()

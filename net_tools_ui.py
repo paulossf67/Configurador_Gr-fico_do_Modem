@@ -11,6 +11,7 @@ from tkinter import filedialog, messagebox, ttk
 import conn_monitor
 import devices
 import net_tools
+import netscan
 import profiles
 import report
 import ui_style
@@ -34,6 +35,9 @@ class NetToolsWindow(tk.Toplevel):
         self.minsize(640, 460)
         ui_style.apply_style(self)
         self._stop = threading.Event()
+        # Quando o programa fecha, o Tk destrói as janelas filhas sem chamar _close:
+        # o <Destroy> garante que a varredura em andamento receba o sinal de parada.
+        self.bind("<Destroy>", lambda e: (self._stop.set(), self._use_stop.set()) if e.widget is self else None)
         # Resultados para o relatório.
         self.last = {"latency": None, "findings": None, "dns": None}
         self.nb = ttk.Notebook(self)
@@ -65,6 +69,11 @@ class NetToolsWindow(tk.Toplevel):
         def run():
             try:
                 box["v"] = work()
+            except RuntimeError as e:
+                if netscan.shutting_down(self._stop, e):
+                    return  # programa fechando: nada a mostrar
+                logger.exception("Falha numa ferramenta de rede")
+                box["e"] = e
             except Exception as e:  # o erro volta para a tela; não derruba a thread
                 logger.exception("Falha numa ferramenta de rede")
                 box["e"] = e
@@ -182,7 +191,6 @@ class NetToolsWindow(tk.Toplevel):
         self.sec_tree.tag_configure("medio", foreground="#b45309")
 
     def run_security(self, scan=None, audit=None):
-        import netscan  # aqui dentro: evita dependência circular na carga dos módulos
         scan = scan or (lambda: netscan.scan(stop=self._stop))
         audit = audit or net_tools.audit_ports
         self.btn_sec.config(state="disabled")
@@ -302,7 +310,6 @@ class NetToolsWindow(tk.Toplevel):
                                        ("agora", "Dono agora (MAC)", 190)), 10)
 
     def run_ips(self, scan=None, duplicates=None):
-        import netscan  # aqui dentro: evita dependência circular na carga dos módulos
         scan = scan or (lambda: netscan.scan(stop=self._stop))
         duplicates = duplicates or net_tools.own_duplicate_ips
         self.btn_ips.config(state="disabled")
