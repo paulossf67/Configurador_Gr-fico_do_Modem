@@ -83,6 +83,89 @@ def beep():
         pass
 
 
+ALARM_TONES = ((1000, 180), (1400, 180), (1000, 180), (1400, 280))  # (Hz, ms)
+
+
+def alarm(tones=ALARM_TONES):
+    """Toca um alarme de 4 tons (mais forte que um beep só) sem travar a interface.
+
+    Roda numa daemon thread porque winsound.Beep bloqueia até o tom acabar.
+    Sem winsound (Linux/macOS) não faz nada: o aviso continua visual.
+    """
+    def play():
+        try:
+            import winsound  # noqa: PLC0415
+            for freq, ms in tones:
+                winsound.Beep(freq, ms)
+        except Exception:  # noqa: BLE001
+            pass
+    threading.Thread(target=play, name="device-alarm", daemon=True).start()
+
+
+#: Repetições do alarme enquanto o aviso estiver aberto, e intervalo entre elas (s).
+ALARM_REPEATS = 5
+ALARM_EVERY_SECONDS = 10
+
+SOUNDS = {"alarme": ALARM_TONES, "simples": ((880, 300),), "nenhum": ()}
+SOUND_NAMES = {"alarme": "Alarme (4 tons)", "simples": "Beep simples", "nenhum": "Sem som"}
+
+
+def normalize_cfg(cfg):
+    """Configuração do alerta com valores válidos (usada pelo app e pelos testes)."""
+    cfg = cfg if isinstance(cfg, dict) else {}
+
+    def num(key, default, lo, hi):
+        try:
+            return max(lo, min(hi, int(cfg.get(key, default))))
+        except (TypeError, ValueError):
+            return default
+
+    sound = cfg.get("som", "alarme")
+    return {"enabled": bool(cfg.get("enabled", True)),
+            "interval_minutes": num("interval_minutes", DEFAULT_INTERVAL_MINUTES, 1, 1440),
+            "repetir": num("repetir", ALARM_REPEATS - 1, 0, 10),   # repetições além da primeira
+            "som": sound if sound in SOUNDS else "alarme",
+            "notificacao": bool(cfg.get("notificacao", True))}
+
+
+_TOAST_PS = r"""
+$ErrorActionPreference = 'Stop'
+[void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+[void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
+$t = [System.Security.SecurityElement]::Escape($env:CM_TITLE)
+$m = [System.Security.SecurityElement]::Escape($env:CM_MSG)
+$xml = New-Object Windows.Data.Xml.Dom.XmlDocument
+$xml.LoadXml("<toast><visual><binding template='ToastGeneric'><text>$t</text><text>$m</text></binding></visual></toast>")
+$id = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell1.0\powershell.exe'
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show([Windows.UI.Notifications.ToastNotification]::new($xml))
+"""
+
+
+def notify(title, message):
+    """Notificação do Windows (central de notificações), sem programas extras.
+
+    Título e texto vão por variáveis de ambiente e são escapados em XML no
+    PowerShell: nome de aparelho (vem da rede) nunca vira código nem marcação.
+    Sem Windows ou se falhar, não faz nada: o aviso na tela continua.
+    """
+    import os
+    import subprocess
+    import sys
+    if sys.platform != "win32":
+        return False
+
+    def run():
+        env = dict(os.environ, CM_TITLE=str(title)[:120], CM_MSG=str(message)[:400])
+        try:
+            subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", _TOAST_PS],
+                           env=env, capture_output=True, timeout=15,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except Exception:  # noqa: BLE001
+            logger.debug("Notificação do Windows falhou", exc_info=True)
+    threading.Thread(target=run, name="device-toast", daemon=True).start()
+    return True
+
+
 class DeviceWatcher:
     """Vigia aparelhos novos em segundo plano (daemon thread).
 

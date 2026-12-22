@@ -198,3 +198,47 @@ class TestDeviceWatcher(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAlarm(unittest.TestCase):
+    def test_alarm_toca_todos_os_tons_numa_thread(self):
+        import sys
+        import threading
+        import types
+        from unittest import mock
+
+        import device_alerts as da
+        played = []
+        done = threading.Event()
+        fake = types.SimpleNamespace(Beep=lambda f, ms: (played.append((f, ms)),
+                                                          len(played) == len(da.ALARM_TONES) and done.set()))
+        with mock.patch.dict(sys.modules, {"winsound": fake}):
+            da.alarm()
+            self.assertTrue(done.wait(3))
+        self.assertEqual(tuple(played), da.ALARM_TONES)
+
+    def test_alarm_sem_winsound_nao_levanta(self):
+        import device_alerts as da
+        da.alarm(tones=())
+
+
+class TestConfigAlerta(unittest.TestCase):
+    def test_normalize_cfg(self):
+        import device_alerts as da
+        d = da.normalize_cfg(None)
+        self.assertEqual((d["enabled"], d["interval_minutes"], d["repetir"], d["som"], d["notificacao"]),
+                         (True, 10, 4, "alarme", True))
+        d = da.normalize_cfg({"interval_minutes": "9999", "repetir": -3, "som": "x", "notificacao": 0})
+        self.assertEqual((d["interval_minutes"], d["repetir"], d["som"], d["notificacao"]),
+                         (1440, 0, "alarme", False))
+        self.assertEqual(da.SOUNDS["nenhum"], ())
+
+    def test_notify_so_no_windows_e_sem_shell(self):
+        import sys
+        from unittest import mock
+
+        import device_alerts as da
+        with mock.patch.object(da.threading, "Thread") as thread, \
+                mock.patch.object(sys, "platform", "linux"):
+            self.assertFalse(da.notify("t", "m"))
+            thread.assert_not_called()

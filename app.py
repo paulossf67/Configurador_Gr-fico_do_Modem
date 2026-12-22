@@ -597,6 +597,10 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
         except (TypeError, ValueError):
             alert_min = 10
         alert_interval = tk.IntVar(value=max(1, min(1440, alert_min)))
+        ncfg = device_alerts.normalize_cfg(alert_cfg) if device_alerts is not None else {}
+        alert_repeat = tk.IntVar(value=ncfg.get("repetir", 4))
+        alert_sound = tk.StringVar(value=device_alerts.SOUND_NAMES[ncfg["som"]] if ncfg else "")
+        alert_toast = tk.BooleanVar(value=ncfg.get("notificacao", True))
         f = ttk.Frame(win, padding=16)
         f.pack()
         ttk.Checkbutton(f, text="Tema escuro", variable=dark).grid(row=0, column=0, sticky="w", columnspan=2)
@@ -611,6 +615,23 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
             ttk.Spinbox(f, from_=1, to=1440, width=6,
                         textvariable=alert_interval).grid(row=4, column=1, padx=8,
                                                           pady=(6, 0))
+            ttk.Label(f, text="Som do aviso").grid(row=5, column=0, sticky="w", pady=(6, 0))
+            snd = ttk.Combobox(f, textvariable=alert_sound, state="readonly", width=18,
+                               values=list(device_alerts.SOUND_NAMES.values()))
+            snd.grid(row=5, column=1, padx=8, pady=(6, 0))
+            ttk.Label(f, text="Repetir o som (vezes)").grid(row=6, column=0, sticky="w", pady=(6, 0))
+            ttk.Spinbox(f, from_=0, to=10, width=6, textvariable=alert_repeat).grid(
+                row=6, column=1, padx=8, pady=(6, 0))
+            ttk.Checkbutton(f, text="Também mostrar notificação do Windows",
+                            variable=alert_toast).grid(row=7, column=0, sticky="w",
+                                                       columnspan=2, pady=(6, 0))
+
+            def test_sound():
+                key = next((k for k, v in device_alerts.SOUND_NAMES.items()
+                            if v == alert_sound.get()), "alarme")
+                device_alerts.alarm(device_alerts.SOUNDS[key])
+            ttk.Button(f, text="Testar som", command=test_sound).grid(
+                row=8, column=0, sticky="w", pady=(8, 0))
         else:
             ttk.Label(f, text="Alerta de aparelho novo indisponível (módulo ausente).",
                       foreground=ui_style.MUTED).grid(row=3, column=0, sticky="w",
@@ -630,16 +651,24 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
                     minutes = max(1, min(1440, int(alert_interval.get())))
                 except (tk.TclError, ValueError):
                     minutes = 10
+                try:
+                    again = max(0, min(10, int(alert_repeat.get())))
+                except (tk.TclError, ValueError):
+                    again = 4
+                sound = next((k for k, v in device_alerts.SOUND_NAMES.items()
+                              if v == alert_sound.get()), "alarme")
                 data["alertas_novo_aparelho"] = {
                     "enabled": bool(alert_on.get()),
-                    "interval_minutes": minutes}
+                    "interval_minutes": minutes,
+                    "repetir": again, "som": sound,
+                    "notificacao": bool(alert_toast.get())}
             save_settings(data)
             win.destroy()
             # Aplica a escolha do alerta na hora (liga, desliga ou muda
             # o intervalo), sem precisar fechar o programa.
             self._start_device_watcher()
             messagebox.showinfo("Aparência", "Pronto. Feche e abra o programa de novo para aplicar.")
-        ttk.Button(f, text="Salvar", command=apply, style="Accent.TButton").grid(row=5, column=0, columnspan=2, pady=(14, 0))
+        ttk.Button(f, text="Salvar", command=apply, style="Accent.TButton").grid(row=9, column=0, columnspan=2, pady=(14, 0))
 
     def _rerender(self):
         """Redesenha o formulário sem perder o que já foi digitado."""
@@ -677,15 +706,7 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
     # ---------- alerta de aparelho novo ----------
     def _alert_settings(self):
         """Configuração do alerta: {"enabled": True, "interval_minutes": 10}."""
-        cfg = load_settings().get("alertas_novo_aparelho") or {}
-        if not isinstance(cfg, dict):
-            cfg = {}
-        try:
-            minutes = int(cfg.get("interval_minutes", 10))
-        except (TypeError, ValueError):
-            minutes = 10
-        return {"enabled": bool(cfg.get("enabled", True)),
-                "interval_minutes": max(1, min(1440, minutes))}
+        return device_alerts.normalize_cfg(load_settings().get("alertas_novo_aparelho"))
 
     def _start_device_watcher(self):
         """Inicia (ou reinicia) o vigia de aparelhos novos."""
@@ -747,7 +768,7 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
             except tk.TclError:
                 pass
             self._new_devices_popup = None
-        device_alerts.beep()
+        self._start_alarm()
         for d in new:
             nome = (d.get("nome") or "").strip() or "(sem nome)"
             log_event("Aparelho novo", f"{nome} ({d.get('ip', '')})")
@@ -756,6 +777,7 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
         ui_style.apply_style(win)
         win.transient(self)
         self._new_devices_popup = win
+        self._bring_to_front(win)
         win.protocol("WM_DELETE_WINDOW", self._close_new_devices_popup)
         ttk.Label(win, text="Aparelho(s) novo(s) na rede:",
                   font=("", 11, "bold")).pack(anchor="w", padx=12, pady=(12, 4))
@@ -771,6 +793,56 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
                    style="Accent.TButton").pack(side="left", padx=(0, 6))
         ttk.Button(btns, text="Ignorar",
                    command=self._ignore_new_devices).pack(side="left")
+
+    def _bring_to_front(self, win):
+        """Traz o aviso para a frente de todas as janelas (mesmo com o app minimizado)."""
+        try:
+            self.deiconify()
+            win.lift()
+            win.attributes("-topmost", True)
+            win.focus_force()
+            win.after(1500, lambda: win.winfo_exists() and win.attributes("-topmost", False))
+        except tk.TclError:
+            pass
+
+    def _start_alarm(self):
+        """Toca o alarme agora e repete a cada 10 s até o aviso ser fechado (máx. 5 vezes)."""
+        cfg = self._alert_settings()
+        self._alarm_tones = device_alerts.SOUNDS[cfg["som"]]
+        self._alarm_total = self._alarm_left = 1 + cfg["repetir"]
+        if cfg["notificacao"]:
+            device_alerts.notify("Aparelho novo na rede", self._toast_text())
+        if getattr(self, "_alarm_job", None) is None:
+            self._alarm_tick()
+
+    def _toast_text(self):
+        names = [((d.get("nome") or "").strip() or d.get("ip", "?")) for d in self._new_devices_pending]
+        return ", ".join(names[:3]) + (f" e mais {len(names) - 3}" if len(names) > 3 else "")
+
+    def _alarm_tick(self):
+        self._alarm_job = None
+        popup = getattr(self, "_new_devices_popup", None)
+        try:
+            open_ = popup is not None and popup.winfo_exists()
+        except tk.TclError:
+            open_ = False
+        if self._alarm_left <= 0 or not open_ and self._alarm_left != self._alarm_total:
+            return
+        self._alarm_left -= 1
+        if self._alarm_tones:
+            device_alerts.alarm(self._alarm_tones)
+        if self._alarm_left > 0:
+            self._alarm_job = self.after(int(device_alerts.ALARM_EVERY_SECONDS * 1000), self._alarm_tick)
+
+    def _stop_alarm(self):
+        job = getattr(self, "_alarm_job", None)
+        if job is not None:
+            try:
+                self.after_cancel(job)
+            except tk.TclError:
+                pass
+        self._alarm_job = None
+        self._alarm_left = 0
 
     def _refresh_new_devices_popup(self):
         """Reescreve a lista do popup com os aparelhos acumulados."""
@@ -807,6 +879,7 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
         self._close_new_devices_popup()
 
     def _close_new_devices_popup(self):
+        self._stop_alarm()
         popup = getattr(self, "_new_devices_popup", None)
         self._new_devices_pending = []
         self._new_devices_popup = None
