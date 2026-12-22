@@ -261,3 +261,22 @@ class DicaDeRedeTest(_Base):
                 mock.patch.object(appmod.netscan, "local_ip", return_value="10.0.0.5"):
             self.app._login_failed(M.NetworkError("timed out"))
         self.assertIn("Procurar modem", appmod.messagebox.showerror.call_args[0][1])
+
+
+class MostrarSenhaTest(_Base):
+    def test_marcar_mostra_e_desmarcar_esconde(self):
+        self.assertEqual(str(self.app.pwd_entry.cget("show")), "*")
+        self.app.show_pwd.set(True)
+        self.app._toggle_pwd()
+        self.assertEqual(str(self.app.pwd_entry.cget("show")), "")
+        self.app.show_pwd.set(False)
+        self.app._toggle_pwd()
+        self.assertEqual(str(self.app.pwd_entry.cget("show")), "*")
+
+    def test_conectar_volta_a_esconder_a_senha(self):
+        self.app.show_pwd.set(True)
+        self.app._toggle_pwd()
+        self.connect("segredo")
+        self.assertTrue(self.pump(lambda: self.app.modem is not None))
+        self.assertEqual(str(self.app.pwd_entry.cget("show")), "*")
+        self.assertFalse(self.app.show_pwd.get())

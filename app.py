@@ -220,6 +220,7 @@ class App(ConnectionsMixin, BackupMixin, WatchMixin, tk.Tk):
             e = ttk.Entry(top, textvariable=var, show=show, width=18)
             e.grid(row=1, column=i * 2 + 1, padx=(0, 12))
             if show:
+                self.pwd_entry = e
                 e.bind("<Return>", lambda _e: self.connect())
         self.btn_conn = ttk.Button(top, text="Conectar", command=self.connect,
                                    style="Accent.TButton")
@@ -227,7 +228,10 @@ class App(ConnectionsMixin, BackupMixin, WatchMixin, tk.Tk):
         ttk.Button(top, text="Não sei a senha", command=self.help_password).grid(
             row=2, column=5, columnspan=2, sticky="e", pady=(6, 0))
         self.hint = ttk.Label(top, text="", style="WhiteMuted.TLabel", wraplength=640, justify="left")
-        self.hint.grid(row=2, column=0, columnspan=5, sticky="w", pady=(6, 0))
+        self.hint.grid(row=2, column=0, columnspan=4, sticky="w", pady=(6, 0))
+        self.show_pwd = tk.BooleanVar(value=False)
+        ttk.Checkbutton(top, text="Mostrar senha", variable=self.show_pwd, command=self._toggle_pwd,
+                        style="White.TCheckbutton").grid(row=2, column=4, sticky="e", pady=(6, 0))
         saved_row = ttk.Frame(top, style="White.TFrame")
         saved_row.grid(row=3, column=0, columnspan=7, sticky="w", pady=(8, 0))
         ttk.Label(saved_row, text="Conexões salvas", style="White.TLabel").pack(side="left")
@@ -797,6 +801,7 @@ class App(ConnectionsMixin, BackupMixin, WatchMixin, tk.Tk):
             self.set_connected(True)
             self.status.set("Conectado.")
             self.pwd.set("")  # não manter a senha na memória da interface
+            self._hide_pwd()
             if user.lower() == "admin" and pwd.lower() in ("admin", "1234", "password", "12345678"):
                 messagebox.showwarning("Senha insegura", "Este modem usa usuário e senha de acesso padrão. "
                                        "Qualquer pessoa na sua rede poderia alterá-lo.\n"
@@ -851,6 +856,15 @@ class App(ConnectionsMixin, BackupMixin, WatchMixin, tk.Tk):
             self.btn_conn.config(state="normal")
         self.status.set("Já pode tentar conectar de novo.")
 
+    def _toggle_pwd(self):
+        """Mostra ou esconde a senha digitada no campo de login."""
+        self.pwd_entry.config(show="" if self.show_pwd.get() else "*")
+
+    def _hide_pwd(self):
+        """Volta a esconder a senha (depois de conectar ou desconectar)."""
+        self.show_pwd.set(False)
+        self._toggle_pwd()
+
     def _network_hint(self):
         """Explica quando o modem salvo está fora da rede onde o PC está agora."""
         try:
@@ -885,6 +899,7 @@ class App(ConnectionsMixin, BackupMixin, WatchMixin, tk.Tk):
             m, self.modem = self.modem, None
             threading.Thread(target=m.logout, daemon=True).start()
         self.pwd.set("")
+        self._hide_pwd()
         self.set_connected(False)
         self.status.set("Desconectado.")
 
