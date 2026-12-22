@@ -30,6 +30,7 @@ from modem import (AuthError, LockedError, NetworkError, html_to_text, make_mode
 from schedule import ScheduleWindow, Scheduler, scheduler_state_path
 from simple_mode import SimpleWindow
 from profiles import app_dir, backups_dir, label, load_profiles
+import credits
 import settings_ui
 
 try:
@@ -358,6 +359,12 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
         # Rótulo curto para a 3ª linha caber nos 980 px.
         ttk.Checkbutton(bar3, text="Ocultar técnicos", variable=self.hide_tech,
                         command=self._rerender).pack(side="right")
+        # Rodapé com os créditos (criado antes da barra de status, então fica embaixo dela).
+        footer = ttk.Frame(self)
+        footer.pack(fill="x", side="bottom")
+        ttk.Label(footer, text=credits.footer_text(), style="Muted.TLabel", anchor="center").pack(
+            side="left", fill="x", expand=True, padx=8, pady=2)
+        ttk.Button(footer, text="Copiar Pix", command=self.copy_pix).pack(side="right", padx=8, pady=1)
         self.status = tk.StringVar(value="Desconectado.")
         ttk.Label(self, textvariable=self.status, anchor="w",
                   style="Status.TLabel").pack(fill="x", side="bottom")
@@ -580,6 +587,12 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
                 self.status.set("Você já está na versão mais recente.")
                 messagebox.showinfo("Atualização", f"Você já usa a versão mais recente ({__version__}).")
         self.run(lambda: updater.check(repo, __version__), done)
+
+    def copy_pix(self):
+        """Copia a chave Pix para a área de transferência."""
+        self.clipboard_clear()
+        self.clipboard_append(credits.PIX)
+        self.status.set(f"Chave Pix copiada: {credits.PIX}. Obrigado pelo apoio!")
 
     def open_log(self):
         path = log_path()

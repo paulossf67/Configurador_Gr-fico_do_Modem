@@ -3,6 +3,7 @@ import os
 import tkinter as tk
 from tkinter import messagebox, ttk
 
+import credits
 import ui_style
 from settings_store import load_settings, remove_settings, save_settings
 
@@ -157,6 +158,9 @@ class SettingsWindow(tk.Toplevel):
         for i, (k, p) in enumerate(info, 1):
             ttk.Label(f, text=f"{k}: {p() if callable(p) else p}", style="WhiteMuted.TLabel",
                       wraplength=520, justify="left").grid(row=i, column=0, sticky="w", pady=2)
+        ttk.Label(f, text=f"Desenvolvedor: {credits.DEVELOPER}\nTel.: {credits.PHONE}\n"
+                          f"Pix para doação: {credits.PIX}", style="White.TLabel", justify="left").grid(
+            row=4, column=0, sticky="w", pady=(10, 0))
         bar = ttk.Frame(f, style="White.TFrame")
         bar.grid(row=5, column=0, sticky="w", pady=(10, 0))
         ttk.Button(bar, text="Abrir pasta de dados", command=self._open_data).pack(side="left")
