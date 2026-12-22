@@ -538,7 +538,7 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
             messagebox.showwarning("Atualização", "O módulo de atualização não está instalado.")
             return
         data = load_settings()
-        repo = data.get("repo_atualizacao", "")
+        repo = data.get("repo_atualizacao") or updater.DEFAULT_REPO
         if not updater.valid_repo(repo):
             repo = simpledialog.askstring(
                 "Verificar atualização", "Repositório do GitHub com as versões (usuario/repositorio):",

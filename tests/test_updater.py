@@ -19,3 +19,14 @@ class UpdaterTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSemRelease(unittest.TestCase):
+    def test_404_significa_sem_atualizacao(self):
+        import io
+        import urllib.error
+        from unittest import mock
+        err = urllib.error.HTTPError("u", 404, "nf", {}, io.BytesIO(b""))
+        with mock.patch("urllib.request.urlopen", side_effect=err):
+            self.assertEqual(updater.check(updater.DEFAULT_REPO, "1.6.0"), (None, None))
+        self.assertTrue(updater.valid_repo(updater.DEFAULT_REPO))
