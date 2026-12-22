@@ -27,7 +27,7 @@ except ImportError:  # segurança sem o módulo (não deve acontecer)
 try:
     from wifiqr import WifiQrWindow
 except ImportError:  # sem QR (qrcode ausente): o botão avisa
-    WifiQrWindow = None
+    WifiQrWindow = None  # type: ignore[assignment,misc]
 
 MIN_LEN = 8
 MAX_LEN = 63  # limite do WPA2

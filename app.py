@@ -36,31 +36,31 @@ import settings_ui
 try:
     import diagnostics
 except ImportError:  # sem diagnostics, o botão mostra um aviso
-    diagnostics = None
+    diagnostics = None  # type: ignore[assignment]
 try:
     import security
 except ImportError:  # sem security, não há medidor de força nem achados de senha
-    security = None
+    security = None  # type: ignore[assignment]
 try:
     import updater
 except ImportError:  # sem updater, a verificação de atualização avisa
-    updater = None
+    updater = None  # type: ignore[assignment]
 try:
     import network_map
 except ImportError:  # sem network_map, o botão do mapa mostra um aviso
-    network_map = None
+    network_map = None  # type: ignore[assignment]
 try:
     import activity_report
 except ImportError:  # sem activity_report, o botão do relatório avisa
-    activity_report = None
+    activity_report = None  # type: ignore[assignment]
 try:
     import speed_history
 except ImportError:  # sem speed_history, o botão da velocidade avisa
-    speed_history = None
+    speed_history = None  # type: ignore[assignment]
 try:
     import device_alerts
 except ImportError:  # sem device_alerts, o alerta de aparelho novo avisa
-    device_alerts = None
+    device_alerts = None  # type: ignore[assignment]
 import netscan
 
 __version__ = "1.10.0"
@@ -436,7 +436,7 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
                 break
             try:
                 done(res, err)
-            except Exception:  # noqa: BLE001
+            except Exception:
                 logger.exception("Erro ao concluir tarefa em segundo plano")
             if isinstance(err, SessionExpired):
                 self.after_idle(self._offer_reauth)   # uma só vez, mesmo com vários erros seguidos
@@ -528,7 +528,7 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
         data["boas_vindas"] = True
         save_settings(data)
 
-    _GUEST = re.compile(r"guest|convidad|visitante|hóspede|hospede", re.I)
+    _GUEST = re.compile(r"guest|convidad|visitante|hóspede|hospede", re.IGNORECASE)
 
     def open_guest(self):
         """Seleciona no menu a página da rede de convidados, se o modem tiver uma."""
@@ -602,7 +602,7 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
             messagebox.showinfo("Log", "Ainda não há registro de log.")
             return
         try:
-            os.startfile(path)  # noqa: S606 (Windows)
+            os.startfile(path)  # Windows
         except (AttributeError, OSError):
             messagebox.showinfo("Log", f"O log está em:\n{path}")
 
@@ -826,7 +826,7 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
                 history, [{"mac": d["mac"]} for d in self._new_devices_pending
                           if d.get("mac")])
             devices.save_history(history)
-        except Exception:  # noqa: BLE001 — ignorar não pode travar o programa
+        except Exception:  # ignorar não pode travar o programa
             logger.exception("Não consegui marcar os aparelhos como conhecidos")
         self._close_new_devices_popup()
 
@@ -905,7 +905,7 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
 
     def show_qr(self):
         ssid = pwd = ""
-        for (fi, name), v in self.vars.items():  # pré-preenche se a página Wi-Fi estiver aberta
+        for (_fi, name), v in self.vars.items():  # pré-preenche se a página Wi-Fi estiver aberta
             n = name.lower()
             if not ssid and "ssid" in n and "hid" not in n and isinstance(v, tk.StringVar):
                 ssid = v.get()
@@ -1137,16 +1137,15 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
                     sel = next((i for i, (val, _t) in enumerate(f.options) if val == f.value), -1)
                     if sel >= 0:
                         cb.current(sel)
-                    cb._opts = f.options
                     cb.bind("<<ComboboxSelected>>",
-                            lambda _e, cb=cb, v=v: v.set(cb._opts[cb.current()][0]))
+                            lambda _e, cb=cb, v=v, opts=f.options: v.set(opts[cb.current()][0]))
                     cb.grid(row=row, column=1, sticky="w")
                 else:
                     v = tk.StringVar(value=f.value)
                     self.vars[key] = v
                     ttk.Entry(self.inner, textvariable=v, width=36,
                               show="*" if f.kind == "password" else "").grid(row=row, column=1, sticky="w")
-                    if f.kind == "password" and re.search(r"wpa|psk|wlkey|preshared", f.name, re.I):
+                    if f.kind == "password" and re.search(r"wpa|psk|wlkey|preshared", f.name, re.IGNORECASE):
                         meter = ttk.Label(self.inner, style="Field.TLabel")
                         meter.grid(row=row, column=2, sticky="w", padx=6)
                         self._bind_strength(v, meter)
@@ -1254,7 +1253,7 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
             for fi, form, values in changed:
                 try:
                     modem.submit(page, form, values)
-                except Exception as e:  # noqa: BLE001
+                except Exception as e:
                     raise RuntimeError(
                         f"Falha no formulário {fi + 1} de {total}: {e}. "
                         f"{sent} formulário(s) já enviado(s) ao modem.") from e

@@ -15,7 +15,7 @@ import ui_style
 try:
     import speed_history
 except ImportError:  # sem speed_history, a medição não é gravada
-    speed_history = None
+    speed_history = None  # type: ignore[assignment]
 
 logger = logging.getLogger(__name__)
 

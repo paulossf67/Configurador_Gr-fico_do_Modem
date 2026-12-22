@@ -11,7 +11,7 @@ from profiles import app_dir
 try:
     from profiles import backups_dir
 except ImportError:  # profiles.py ainda sem backups_dir(): usa a pasta local
-    backups_dir = None
+    backups_dir = None  # type: ignore[assignment]
 
 from wifiqr import WifiQrWindow, generate_password, print_sheet
 

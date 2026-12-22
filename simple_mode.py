@@ -34,7 +34,7 @@ from wifiqr import WifiQrWindow
 try:
     from password_gen import PasswordGenWindow
 except ImportError:  # sem password_gen, o botão avisa
-    PasswordGenWindow = None
+    PasswordGenWindow = None  # type: ignore[assignment,misc]
 
 logger = logging.getLogger(__name__)
 
