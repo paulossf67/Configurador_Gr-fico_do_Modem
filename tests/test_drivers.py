@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from drivers import DRIVERS, fingerprint, get_driver  # noqa: E402
 from modem import ModemError, make_modem  # noqa: E402
-from profiles import GENERIC, load_profiles  # noqa: E402
+from profiles import load_profiles  # noqa: E402
 
 
 class TestRegistry(unittest.TestCase):

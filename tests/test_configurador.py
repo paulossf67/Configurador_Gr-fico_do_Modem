@@ -5,7 +5,6 @@ Rode na pasta do projeto (Windows ou Linux):
 Não precisa de modem real nem de janela: nada aqui abre Tkinter.
 """
 import json
-import os
 import sys
 import tempfile
 import unittest

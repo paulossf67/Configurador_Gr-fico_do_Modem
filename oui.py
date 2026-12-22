@@ -49,6 +49,34 @@ def _load():
     return table
 
 
+STALE_DAYS = 90
+
+
+def data_age_days(now=None):
+    """Idade (em dias) do oui.csv baixado, ou None se ainda não foi baixado."""
+    import time  # noqa: PLC0415
+    try:
+        mtime = _data_file().stat().st_mtime
+    except (OSError, ImportError):
+        return None
+    return max(0, int(((now or time.time()) - mtime) // 86400))
+
+
+def is_stale(now=None):
+    """True se a lista é só a básica embutida ou tem mais de STALE_DAYS dias."""
+    age = data_age_days(now)
+    return age is None or age > STALE_DAYS
+
+
+def status_text(now=None):
+    age = data_age_days(now)
+    if age is None:
+        return "Lista básica embutida (poucos fabricantes). Clique em Atualizar para baixar a completa."
+    if age > STALE_DAYS:
+        return f"Lista de fabricantes com {age} dias: está velha, vale atualizar."
+    return f"Lista de fabricantes atualizada há {age} dia(s)."
+
+
 def is_private(mac):
     """True se o MAC é aleatório/privado (bit de administração local)."""
     try:

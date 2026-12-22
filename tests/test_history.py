@@ -4,7 +4,6 @@ Rode na pasta do projeto:
     python -m unittest discover -s tests -v
 Não precisa de modem real nem de janela.
 """
-import json
 import sys
 import tempfile
 import unittest

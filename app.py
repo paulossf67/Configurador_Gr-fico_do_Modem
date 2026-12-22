@@ -975,13 +975,34 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
             self.load_selected()
         self.run(lambda: m.login(user, pwd), done)
 
+    def _start_lock_countdown(self):
+        """Mostra a contagem regressiva do bloqueio e segura o botão Conectar."""
+        job = getattr(self, "_lock_job", None)
+        if job is not None:
+            self.after_cancel(job)
+        self.btn_conn.config(state="disabled")
+        self._lock_tick()
+
+    def _lock_tick(self):
+        left = int(self._lock_until - time.time() + 0.999)
+        if left > 0:
+            self.status.set(f"Login bloqueado pelo modem. Tente de novo em {left // 60}:{left % 60:02d}.")
+            self._lock_job = self.after(1000, self._lock_tick)
+            return
+        self._lock_job = None
+        self._lock_until = 0.0
+        if not self.modem:
+            self.btn_conn.config(state="normal")
+        self.status.set("Já pode tentar conectar de novo.")
+
     def _login_failed(self, err):
         """Mensagem específica por tipo de erro (senha, bloqueio, rede)."""
         if isinstance(err, LockedError):
             wait = err.seconds or 300
             self._lock_until = time.time() + wait
-            self.status.set(f"Login bloqueado pelo modem por {wait} s.")
-            messagebox.showwarning("Login bloqueado", f"{err}\nTente de novo depois desse tempo.")
+            self._start_lock_countdown()
+            messagebox.showwarning("Login bloqueado", f"{err}\nO botão Conectar volta sozinho quando o "
+                                   "tempo acabar (a contagem aparece na barra de status).")
         elif isinstance(err, AuthError):
             self._failed_logins += 1
             self.status.set(f"Senha recusada ({self._failed_logins} tentativa(s)).")

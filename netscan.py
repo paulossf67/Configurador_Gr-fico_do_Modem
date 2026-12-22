@@ -410,6 +410,8 @@ class NetworkWindow(tk.Toplevel):
         txt = f"{len(rows)} aparelho(s) encontrado(s)."
         if seen_before:  # na primeira vez tudo é novo: não alarma
             txt += f" {len(new)} novo(s); {gone} conhecido(s) fora da rede agora."
+        if oui.is_stale():
+            txt += "  Fabricantes: lista desatualizada (botão 'Atualizar fabricantes')."
         self.info.config(text=txt)
         self._update_buttons()
         intruders = [r for r in rows if r["new"] and not devices.is_trusted(self.history, r["mac"])]

@@ -1,7 +1,5 @@
 """Testes do gerador de senha forte (password_gen.py)."""
-import os
 import re
-import string
 import sys
 import tkinter as tk
 import unittest
@@ -9,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from password_gen import (DEFAULT_LEN, MAX_LEN, MIN_LEN, PasswordGenWindow,
+from password_gen import (DEFAULT_LEN, PasswordGenWindow,
                           generate_password, password_strength_label)
 
 

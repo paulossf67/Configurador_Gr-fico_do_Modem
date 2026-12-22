@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 import credits
+import oui
 import ui_style
 from settings_store import load_settings, remove_settings, save_settings
 
@@ -124,6 +125,10 @@ class SettingsWindow(tk.Toplevel):
                   ttk.Spinbox(f, from_=10, to=3600, width=6, textvariable=self.auto_s))
         ttk.Label(f, text="Vale para a opção \"Atualizar automaticamente\" da janela de aparelhos.",
                   style="WhiteMuted.TLabel").grid(row=1, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.oui_label = ttk.Label(f, text=oui.status_text(), style="White.TLabel", wraplength=480, justify="left")
+        self.oui_label.grid(row=2, column=0, columnspan=2, sticky="w", pady=(16, 4))
+        self.oui_btn = ttk.Button(f, text="Atualizar fabricantes agora", command=self._update_oui)
+        self.oui_btn.grid(row=3, column=0, sticky="w")
 
     def _tab_safety(self, f, cfg):
         self.confirm = tk.BooleanVar(value=bool(get_option("confirmar_antes_de_salvar", cfg)))
@@ -167,6 +172,20 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(bar, text="Abrir log", command=self._open_log).pack(side="left", padx=6)
 
     # ---------- ações ----------
+    def _update_oui(self):
+        """Baixa a lista de fabricantes do IEEE (só quando você pede)."""
+        self.oui_btn.config(state="disabled")
+        self.oui_label.config(text="Baixando a lista de fabricantes...")
+
+        def done(n, err):
+            try:
+                self.oui_btn.config(state="normal")
+                self.oui_label.config(text=(f"Falha no download: {err}" if err else
+                                            f"{n} fabricantes carregados. " + oui.status_text()))
+            except tk.TclError:  # a janela foi fechada durante o download
+                pass
+        self.app.run(oui.update_from_ieee, done)
+
     def _open_backups(self):
         if self._backups_dir:
             _open_path(self._backups_dir())

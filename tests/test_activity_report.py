@@ -12,7 +12,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import activity_report  # noqa: E402
 from activity_report import (ActivityReportWindow, activities_to_csv,
                              build_activities_html, collect_activities,
                              filter_activities)
