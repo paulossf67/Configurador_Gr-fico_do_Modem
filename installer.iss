@@ -34,4 +34,4 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\ConfiguradorModem.exe"; Tasks
 Name: "desktopicon"; Description: "Criar atalho na área de trabalho"; Flags: unchecked
 
 [Run]
-Filename: "{app}\ConfiguradorModem.exe"; Description: "Abrir o programa"; Flag
+Filename: "{app}\ConfiguradorModem.exe"; Description: "Abrir o programa"; Flags: nowait postinstall skipifsilent

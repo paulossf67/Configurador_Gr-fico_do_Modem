@@ -762,3 +762,10 @@ def detect(profiles, hosts=None, timeout=3):
     """Procura o modem na rede. Retorna (host, perfil) ou None.
 
     Atalho para find_modems(): o primeiro resultado, que é o mais
+    certo (assinatura/fingerprint antes de quem só respondeu).
+    """
+    found = find_modems(profiles, hosts=hosts, timeout=timeout)
+    if not found:
+        return None
+    first = found[0]
+    return first["host"], first["profile"]

@@ -77,3 +77,17 @@ class PerfilExternoTest(unittest.TestCase):
         self.assertIn("bom", ids)
         self.assertNotIn("mau", ids)
         self.assertTrue(any("fora da rede local" in m for _p, m in profiles.INVALID_PROFILES))
+
+
+class TodosOsDriversTest(unittest.TestCase):
+    def test_cada_perfil_cria_modem_com_lock_e_cache(self):
+        """Regressão: drivers que não chamam Modem.__init__ (Intelbras) quebravam em _lock."""
+        import profiles
+        from modem import make_modem
+        for p in profiles.load_profiles():
+            m = make_modem(p.host, p)
+            with m._lock:           # RLock disponível
+                with m._lock:       # reentrante
+                    pass
+            m.clear_cache()
+            self.assertEqual(m.__dict__.get("_page_cache"), {})

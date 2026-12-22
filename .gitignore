@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.mypy_cache/
+build/
+dist/
+installer_output/
+backups/
+*.log
+agendar.bat
+config.json
+devices.json
+oui.csv
+configurador-modem/
