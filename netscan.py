@@ -245,7 +245,7 @@ class NetworkWindow(tk.Toplevel):
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self._update_buttons())
         self.tree.bind("<Double-1>", lambda _e: self.edit_nickname())
         self.menu = tk.Menu(self, tearoff=0)
-        for text, cmd in (("Dar apelido...", self.edit_nickname), ("Ver portas abertas", self.show_ports),
+        for text, cmd in (("Dar apelido...", self.edit_nickname), ("Ver portas abertas", self.show_ports), ("Conexões e compartilhamentos...", self.open_sharing),
                           ("Marcar como meu", self.toggle_trusted), ("Abrir no navegador", self.open_browser), ("Copiar IP", lambda: self.copy("ip")),
                           ("Copiar MAC", lambda: self.copy("mac"))):
             self.menu.add_command(label=text, command=cmd)
@@ -255,12 +255,13 @@ class NetworkWindow(tk.Toplevel):
         bottom.pack(fill="x")
         self.btn_nick = ttk.Button(bottom, text="Apelido", command=self.edit_nickname, state="disabled")
         self.btn_ports = ttk.Button(bottom, text="Portas abertas", command=self.show_ports, state="disabled")
+        self.btn_share = ttk.Button(bottom, text="Compartilhamento", command=self.open_sharing, state="disabled")
         self.btn_trust = ttk.Button(bottom, text="Marcar como meu", command=self.toggle_trusted, state="disabled")
         self.btn_block = ttk.Button(bottom, text="Bloquear", command=lambda: self._block_action(True),
                                     state="disabled", style="Danger.TButton")
         self.btn_unblock = ttk.Button(bottom, text="Desbloquear",
                                       command=lambda: self._block_action(False), state="disabled")
-        for b in (self.btn_nick, self.btn_trust, self.btn_ports, self.btn_block, self.btn_unblock):
+        for b in (self.btn_nick, self.btn_trust, self.btn_ports, self.btn_share, self.btn_block, self.btn_unblock):
             b.pack(side="left", padx=(0, 6))
         ttk.Button(bottom, text="Todos são meus", command=self.trust_all).pack(side="right", padx=(6, 0))
         ttk.Button(bottom, text="Exportar HTML", command=lambda: self.export("html")).pack(side="right")
@@ -509,6 +510,7 @@ class NetworkWindow(tk.Toplevel):
         r = self._selected()
         self.btn_nick.config(state="normal" if self._selected_mac() else "disabled")
         self.btn_ports.config(state="normal" if r else "disabled")
+        self.btn_share.config(state="normal" if r else "disabled")
         mac = self._selected_mac()
         self.btn_trust.config(state="normal" if mac else "disabled",
                               text="Desmarcar como meu" if mac and devices.is_trusted(self.history, mac)
@@ -545,6 +547,13 @@ class NetworkWindow(tk.Toplevel):
             self.clipboard_clear()
             self.clipboard_append(r[field])
             self.info.config(text=f"{r[field]} copiado.")
+
+    def open_sharing(self):
+        """Abre a janela de conexões e compartilhamentos do aparelho selecionado."""
+        r = self._selected()
+        if r:
+            import share_helper  # aqui dentro: share_helper importa netscan quando precisa
+            share_helper.ShareWindow(self, r, gateway=self.gateway, local_net=_local_network())
 
     def open_browser(self):
         r = self._selected()

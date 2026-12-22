@@ -17,6 +17,6 @@ jobs:
         shell: bash
         run: python -m pyflakes *.py tests/*.py
       - name: Tipos (módulos novos)
-        run: python -m mypy backup.py oui.py devices.py security.py summary.py report.py speedtest.py updater.py settings_store.py netscan.py schedule.py settings_ui.py credits.py
+        run: python -m mypy backup.py oui.py devices.py security.py summary.py report.py speedtest.py updater.py settings_store.py netscan.py schedule.py settings_ui.py credits.py share_helper.py
       - name: Testes
         run: python -m unittest discover -s tests -v
