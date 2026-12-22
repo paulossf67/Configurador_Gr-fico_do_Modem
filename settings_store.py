@@ -36,3 +36,15 @@ def save_settings(data):
         SETTINGS.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
     except OSError:
         pass
+
+
+def remove_settings(keys):
+    """Apaga chaves do config.json (save_settings só mescla, nunca remove)."""
+    try:
+        data = load_settings()
+        for k in keys:
+            data.pop(k, None)
+        SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+        SETTINGS.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError:
+        pass

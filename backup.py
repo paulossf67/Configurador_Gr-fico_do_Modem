@@ -1,5 +1,6 @@
 """Backup e restauração dos valores de um formulário (sem depender do Tkinter)."""
 import json
+import re
 import time
 from pathlib import Path
 
@@ -27,8 +28,32 @@ def snapshot_form(form):
     return out
 
 
-def write_backup(folder, page, form_index, form):
-    """Grava o backup e devolve o caminho. Levanta OSError se não gravar."""
+_NAME_RE = re.compile(r"^\d{8}-\d{6}-.+-f\d+\.json$")
+
+
+def prune_backups(folder, keep):
+    """Apaga os backups mais antigos além de `keep` (0 ou menos = guarda todos).
+
+    Só mexe em arquivos com o nome que write_backup gera; devolve quantos apagou.
+    """
+    if not keep or keep < 1:
+        return 0
+    files = sorted((p for p in Path(folder).glob("*.json") if _NAME_RE.match(p.name)),
+                   key=lambda p: p.name, reverse=True)
+    removed = 0
+    for old in files[keep:]:
+        try:
+            old.unlink()
+            removed += 1
+        except OSError:
+            pass
+    return removed
+
+
+def write_backup(folder, page, form_index, form, keep=0):
+    """Grava o backup e devolve o caminho. Levanta OSError se não gravar.
+
+    keep > 0: depois de gravar, mantém só os `keep` backups mais novos."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     stem = Path(page.split("?")[0]).stem
@@ -36,6 +61,7 @@ def write_backup(folder, page, form_index, form):
     data = {"pagina": page, "formulario": form_index,
             "valores_originais": snapshot_form(form)}
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    prune_backups(folder, keep)
     return path
 
 

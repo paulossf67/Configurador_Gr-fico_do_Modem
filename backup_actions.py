@@ -7,6 +7,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox
 
 import backup
+import settings_ui
 from backups_ui import BackupManager, latest_for_page
 from profiles import backups_dir
 
@@ -24,7 +25,8 @@ class BackupMixin:
         """
         try:
             folder = backups_dir()
-            return backup.write_backup(folder, self.page, fi, self.forms[fi])
+            return backup.write_backup(folder, self.page, fi, self.forms[fi],
+                                      keep=settings_ui.get_option("backups_manter"))
         except OSError as e:
             logger.warning("Não foi possível gravar o backup: %s", e)
             return None

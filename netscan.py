@@ -215,7 +215,7 @@ class NetworkWindow(tk.Toplevel):
         self.btn.pack(side="left")
         self.btn_stop = ttk.Button(top, text="Parar", command=self.stop_scan, state="disabled")
         self.btn_stop.pack(side="left", padx=(6, 0))
-        ttk.Checkbutton(top, text="Atualizar a cada 60 s", variable=self.auto,
+        ttk.Checkbutton(top, text="Atualizar automaticamente", variable=self.auto,
                         command=self._toggle_auto).pack(side="left", padx=10)
         ttk.Label(top, text="Filtrar:").pack(side="left", padx=(10, 4))
         ttk.Entry(top, textvariable=self.filter, width=22).pack(side="left")
@@ -326,6 +326,15 @@ class NetworkWindow(tk.Toplevel):
         if self.auto.get():
             self._schedule_auto()
 
+    @staticmethod
+    def _auto_ms():
+        """Intervalo da atualização automática (Configurações > Rede), em ms."""
+        try:
+            from settings_ui import clamp, get_option  # noqa: PLC0415
+            return clamp(get_option("scanner_auto_segundos"), 10, 3600, 60) * 1000
+        except Exception:  # noqa: BLE001
+            return 60000
+
     def _schedule_auto(self):
         def tick():
             self._auto_job = None
@@ -333,7 +342,7 @@ class NetworkWindow(tk.Toplevel):
                 return
             self.start()
             self._schedule_auto()
-        self._auto_job = self.after(60000, tick)
+        self._auto_job = self.after(self._auto_ms(), tick)
 
     _polling = False
 

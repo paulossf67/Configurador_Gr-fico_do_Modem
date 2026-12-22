@@ -29,7 +29,8 @@ from modem import (AuthError, LockedError, NetworkError, html_to_text, make_mode
                    parse_forms)
 from schedule import ScheduleWindow, Scheduler, scheduler_state_path
 from simple_mode import SimpleWindow
-from profiles import app_dir, label, load_profiles
+from profiles import app_dir, backups_dir, label, load_profiles
+import settings_ui
 
 try:
     import diagnostics
@@ -179,6 +180,8 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         if not load_settings().get("boas_vindas"):
             self.after(400, self._welcome)
+        if updater is not None and settings_ui.get_option("verificar_atualizacao_ao_abrir"):
+            self.after(4000, self._silent_update_check)
         invalid = _invalid_profiles()
         if invalid:
             self.status.set(f"{len(invalid)} perfil(is) ignorado(s) (inválido). Veja o log.")
@@ -342,7 +345,7 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
         self.btn_theme.pack(side="left", padx=(0, 6))
         ttk.Button(bar3, text="Sobre", command=lambda: show_about(self)).pack(
             side="left", padx=(0, 6))
-        ttk.Button(bar3, text="Aparência", command=self.open_appearance).pack(side="left", padx=(0, 6))
+        ttk.Button(bar3, text="Configurações", command=self.open_settings).pack(side="left", padx=(0, 6))
         ttk.Button(bar3, text="Abrir log", command=self.open_log).pack(side="left", padx=(0, 6))
         ttk.Button(bar3, text="Atualização", command=self.check_update).pack(side="left", padx=(0, 6))
         # "Histórico de velocidade" (1.9.0): o rótulo comprido não cabia
@@ -533,6 +536,17 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
         self.menu.see(idx)
         self.load_selected()
 
+    def _silent_update_check(self):
+        """Verificação ao abrir (opcional): só avisa na barra de status, sem janelas."""
+        repo = load_settings().get("repo_atualizacao") or updater.DEFAULT_REPO
+        if not updater.valid_repo(repo):
+            return
+
+        def done(res, err):
+            if not err and res and res[0]:
+                self.status.set(f"Nova versão disponível: {res[0]} (veja Configurações > Atualização).")
+        self.run(lambda: updater.check(repo, __version__), done)
+
     def check_update(self):
         if updater is None:
             messagebox.showwarning("Atualização", "O módulo de atualização não está instalado.")
@@ -578,97 +592,20 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
             messagebox.showinfo("Log", f"O log está em:\n{path}")
 
     def open_appearance(self):
-        """Tema claro/escuro e tamanho da fonte (valem na próxima abertura)."""
-        win = tk.Toplevel(self)
-        win.title("Aparência")
-        ui_style.apply_style(win)
-        win.transient(self)
-        cfg = load_settings()
-        dark = tk.BooleanVar(value=cfg.get("theme") == "dark" or cfg.get("tema") == "escuro")
-        size = tk.IntVar(value=int(cfg.get("fonte", 10)))
-        # Alerta de aparelho novo: as variáveis existem sempre, para o
-        # apply() não quebrar quando o módulo está ausente.
-        alert_cfg = cfg.get("alertas_novo_aparelho") or {}
-        if not isinstance(alert_cfg, dict):
-            alert_cfg = {}
-        alert_on = tk.BooleanVar(value=bool(alert_cfg.get("enabled", True)))
+        """Abre a tela de Configurações gerais (tema, alertas, rede, backups, atualização)."""
+        from profiles import user_data_dir
+        win = getattr(self, "_settings_win", None)
         try:
-            alert_min = int(alert_cfg.get("interval_minutes", 10))
-        except (TypeError, ValueError):
-            alert_min = 10
-        alert_interval = tk.IntVar(value=max(1, min(1440, alert_min)))
-        ncfg = device_alerts.normalize_cfg(alert_cfg) if device_alerts is not None else {}
-        alert_repeat = tk.IntVar(value=ncfg.get("repetir", 4))
-        alert_sound = tk.StringVar(value=device_alerts.SOUND_NAMES[ncfg["som"]] if ncfg else "")
-        alert_toast = tk.BooleanVar(value=ncfg.get("notificacao", True))
-        f = ttk.Frame(win, padding=16)
-        f.pack()
-        ttk.Checkbutton(f, text="Tema escuro", variable=dark).grid(row=0, column=0, sticky="w", columnspan=2)
-        ttk.Label(f, text="Tamanho da letra").grid(row=1, column=0, sticky="w", pady=(10, 0))
-        ttk.Spinbox(f, from_=8, to=16, width=4, textvariable=size).grid(row=1, column=1, padx=8, pady=(10, 0))
-        if device_alerts is not None:
-            ttk.Checkbutton(f, text="Avisar quando um aparelho novo entrar na rede",
-                            variable=alert_on).grid(row=3, column=0, sticky="w",
-                                                    columnspan=2, pady=(12, 0))
-            ttk.Label(f, text="Verificar a cada (minutos)").grid(row=4, column=0,
-                                                                  sticky="w", pady=(6, 0))
-            ttk.Spinbox(f, from_=1, to=1440, width=6,
-                        textvariable=alert_interval).grid(row=4, column=1, padx=8,
-                                                          pady=(6, 0))
-            ttk.Label(f, text="Som do aviso").grid(row=5, column=0, sticky="w", pady=(6, 0))
-            snd = ttk.Combobox(f, textvariable=alert_sound, state="readonly", width=18,
-                               values=list(device_alerts.SOUND_NAMES.values()))
-            snd.grid(row=5, column=1, padx=8, pady=(6, 0))
-            ttk.Label(f, text="Repetir o som (vezes)").grid(row=6, column=0, sticky="w", pady=(6, 0))
-            ttk.Spinbox(f, from_=0, to=10, width=6, textvariable=alert_repeat).grid(
-                row=6, column=1, padx=8, pady=(6, 0))
-            ttk.Checkbutton(f, text="Também mostrar notificação do Windows",
-                            variable=alert_toast).grid(row=7, column=0, sticky="w",
-                                                       columnspan=2, pady=(6, 0))
+            if win is not None and win.winfo_exists():
+                win.lift()
+                return
+        except tk.TclError:
+            pass
+        self._settings_win = settings_ui.SettingsWindow(
+            self, self, version=__version__, log_path=log_path,
+            data_dir=lambda: Path(user_data_dir()), backups_dir=backups_dir)
 
-            def test_sound():
-                key = next((k for k, v in device_alerts.SOUND_NAMES.items()
-                            if v == alert_sound.get()), "alarme")
-                device_alerts.alarm(device_alerts.SOUNDS[key])
-            ttk.Button(f, text="Testar som", command=test_sound).grid(
-                row=8, column=0, sticky="w", pady=(8, 0))
-        else:
-            ttk.Label(f, text="Alerta de aparelho novo indisponível (módulo ausente).",
-                      foreground=ui_style.MUTED).grid(row=3, column=0, sticky="w",
-                                                      columnspan=2, pady=(12, 0))
-
-        def apply():
-            data = load_settings()
-            # "theme" é a chave que ui_style.saved_theme() e toggle_theme
-            # usam; "tema" fica só para compatibilidade com a versão enviada.
-            data["theme"] = "dark" if dark.get() else "light"
-            try:
-                data["fonte"] = max(8, min(16, int(size.get())))
-            except (tk.TclError, ValueError):
-                data["fonte"] = 10
-            if device_alerts is not None:
-                try:
-                    minutes = max(1, min(1440, int(alert_interval.get())))
-                except (tk.TclError, ValueError):
-                    minutes = 10
-                try:
-                    again = max(0, min(10, int(alert_repeat.get())))
-                except (tk.TclError, ValueError):
-                    again = 4
-                sound = next((k for k, v in device_alerts.SOUND_NAMES.items()
-                              if v == alert_sound.get()), "alarme")
-                data["alertas_novo_aparelho"] = {
-                    "enabled": bool(alert_on.get()),
-                    "interval_minutes": minutes,
-                    "repetir": again, "som": sound,
-                    "notificacao": bool(alert_toast.get())}
-            save_settings(data)
-            win.destroy()
-            # Aplica a escolha do alerta na hora (liga, desliga ou muda
-            # o intervalo), sem precisar fechar o programa.
-            self._start_device_watcher()
-            messagebox.showinfo("Aparência", "Pronto. Feche e abra o programa de novo para aplicar.")
-        ttk.Button(f, text="Salvar", command=apply, style="Accent.TButton").grid(row=9, column=0, columnspan=2, pady=(14, 0))
+    open_settings = open_appearance
 
     def _rerender(self):
         """Redesenha o formulário sem perder o que já foi digitado."""
@@ -1229,9 +1166,10 @@ class App(ConnectionsMixin, BackupMixin, tk.Tk):
         extra = "" if self.modem.profile.verified else (
             "\n\n⚠ Este modelo é EXPERIMENTAL e nunca foi testado. Continue só se souber o que está fazendo.")
         n_form = f" ({len(changed)} formulário(s))" if len(changed) > 1 else ""
-        if not messagebox.askyesno("Confirmar", "Enviar estas alterações ao modem?\n\n"
-                                   + self._diff_text(changed) + "\n\n"
-                                   "Mudanças de Wi-Fi podem derrubar sua conexão atual." + extra + n_form):
+        if settings_ui.get_option("confirmar_antes_de_salvar") and not messagebox.askyesno(
+                "Confirmar", "Enviar estas alterações ao modem?\n\n"
+                + self._diff_text(changed) + "\n\n"
+                "Mudanças de Wi-Fi podem derrubar sua conexão atual." + extra + n_form):
             return
         backups, backup_failed = [], False
         for fi, _form, _values in changed:
