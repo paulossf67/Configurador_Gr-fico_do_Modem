@@ -370,6 +370,9 @@ class App(ConnectionsMixin, BackupMixin, WatchMixin, tk.Tk):
         # Rodapé com os créditos (criado antes da barra de status, então fica embaixo dela).
         footer = ttk.Frame(self)
         footer.pack(fill="x", side="bottom")
+        self._logo_rodape = credits.load_logo(self, "logo_paulo_rodape.png")
+        if self._logo_rodape is not None:
+            ttk.Label(footer, image=self._logo_rodape).pack(side="left", padx=(8, 0))
         ttk.Label(footer, text=credits.footer_text(), style="Muted.TLabel", anchor="center").pack(
             side="left", fill="x", expand=True, padx=8, pady=2)
         ttk.Button(footer, text="Copiar Pix", command=self.copy_pix).pack(side="right", padx=8, pady=1)
@@ -1247,9 +1250,13 @@ class AboutWindow(tk.Toplevel):
                      "Procura o modem sozinho na rede",
                      "Faz backup antes de cada alteração"):
             ttk.Label(body, text=f"  •  {item}").pack(anchor="w")
-        ttk.Label(body, text="Desenvolvido por Paulo Sérgio dos Santos Fontes e Muse IA",
-                  style="Muted.TLabel", wraplength=420, justify="left").pack(
-                      anchor="w", pady=(12, 4))
+        dev = ttk.Frame(body)
+        dev.pack(anchor="w", fill="x", pady=(12, 4))
+        self._logo = credits.load_logo(self, "logo_paulo_sobre.png")
+        if self._logo is not None:
+            ttk.Label(dev, image=self._logo).pack(side="left", padx=(0, 12))
+        ttk.Label(dev, text="Desenvolvido por Paulo Sérgio dos Santos Fontes e Muse IA",
+                  style="Muted.TLabel", wraplength=220, justify="left").pack(side="left", anchor="n")
         ttk.Label(body, text="Use somente na sua própria rede.",
                   style="Muted.TLabel").pack(anchor="w")
         ttk.Button(body, text="Fechar", command=self.destroy,

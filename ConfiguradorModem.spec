@@ -14,7 +14,7 @@ a = Analysis(
     ['app.py'],
     pathex=[],
     binaries=[],
-    datas=[('perfis', 'perfis')],
+    datas=[('perfis', 'perfis'), ('imagens', 'imagens')],
     # tplinkrouterc6u (Archer novo) é importado dentro dos métodos do
     # driver, então o PyInstaller não o vê sozinho: vai explícito aqui,
     # com as dependências dele (requests, pycryptodome=Crypto, macaddress).
