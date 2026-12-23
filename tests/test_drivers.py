@@ -53,12 +53,12 @@ class TestPerfisEDispatch(unittest.TestCase):
         experimentais = [p for p in perfis if not p.verified]
         self.assertEqual(len(experimentais), 11)  # só o Vivo é verificado
 
-    def test_perfis_json_somam_quinze(self):
-        # Os 15 arquivos .json da pasta "perfis" entram além dos 12
+    def test_perfis_json_somam_dezesseis(self):
+        # Os 16 arquivos .json da pasta "perfis" entram além dos 12
         # embutidos; nenhum deles pode quebrar a contagem dos embutidos.
         with tempfile.TemporaryDirectory() as d:
             embutidos = load_profiles(folder=d)
-        self.assertEqual(len(load_profiles()) - len(embutidos), 15)
+        self.assertEqual(len(load_profiles()) - len(embutidos), 16)
 
     def test_make_modem_escolhe_a_classe_certa(self):
         for p in load_profiles():
